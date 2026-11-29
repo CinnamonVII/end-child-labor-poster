@@ -1238,8 +1238,8 @@ VECTOR_POSES = {
     },
     "hero_leap": {
         "head": (0.85, -0.15, 0.45),
-        "upperarm01.R": (0.94, -0.05, 0.34),
-        "lowerarm01.R": (0.96, -0.04, 0.26),
+        "upperarm01.R": (0.90, 0.24, -0.35),
+        "lowerarm01.R": (0.92, 0.22, -0.32),
         "upperarm01.L": (-0.75, 0.25, -0.45),
         "lowerarm01.L": (-0.85, 0.15, -0.25),
         "upperleg01.R": (-0.88, 0.10, -0.42),
@@ -1251,8 +1251,8 @@ VECTOR_POSES = {
         "spine02": (-0.65, -0.15, 0.72),
         "spine01": (-0.72, -0.15, 0.65),
         "head": (-0.85, -0.15, 0.35),
-        "upperarm01.L": (-0.96, -0.05, 0.22),
-        "lowerarm01.L": (-0.98, -0.04, 0.16),
+        "upperarm01.L": (-0.52, -0.55, 0.65),
+        "lowerarm01.L": (-0.48, -0.58, 0.66),
         "upperarm01.R": (0.48, -0.25, -0.84),
         "lowerarm01.R": (0.35, -0.35, -0.86),
         "upperleg01.L": (-0.62, -0.32, -0.72),
@@ -1307,6 +1307,41 @@ VECTOR_POSES = {
         "lowerleg01.R": (0.02, 0.24, -0.97),
     },
 }
+
+
+def _seat_rig_pelvis(rig, target_world):
+    """Shift a posed child rig so its hip/root bone lands exactly on target_world."""
+    if not rig:
+        return
+    rb = rig.pose.bones.get("root")
+    if not rb:
+        return
+    bpy.context.view_layer.update()
+    cur = rig.matrix_world @ rb.head
+    rig.location += Vector(target_world) - cur
+    bpy.context.view_layer.update()
+
+
+def _clasp_hero_hands(jumper_rig, rescuer_rig):
+    """Aim both reaching arms at one shared catch point so the rescue reads as a real hand-clasp."""
+    if not jumper_rig or not rescuer_rig:
+        return
+    bpy.context.view_layer.update()
+    jb = jumper_rig.pose.bones.get("wrist.R")
+    rb = rescuer_rig.pose.bones.get("wrist.L")
+    if not jb or not rb:
+        return
+    jw = jumper_rig.matrix_world @ jb.head
+    rw = rescuer_rig.matrix_world @ rb.head
+    catch = (jw + rw) * 0.5
+    for rig, side in ((jumper_rig, "R"), (rescuer_rig, "L")):
+        for bn in (f"upperarm01.{side}", f"lowerarm01.{side}"):
+            pb = rig.pose.bones.get(bn)
+            if not pb:
+                continue
+            head = rig.matrix_world @ pb.head
+            _aim_bone_world(rig, bn, catch - head, blend=0.96)
+    bpy.context.view_layer.update()
 
 
 def _pose_mpfb_rig(rig, bone_eulers_deg: dict, finger_mode: str = "natural", pose_key: str = ""):
@@ -1439,6 +1474,21 @@ POSE_PRESETS = {
         "lowerleg01.L": (58, 0, 0),
         "upperleg01.R": (32, 0, -22),
         "lowerleg01.R": (36, 0, 0),
+    },
+    "heap_rest": {
+        # Supine rest in the mass grave: arms settled beside the torso, legs slightly bent.
+        "spine03": (8, 6, 5),
+        "spine02": (6, 5, 3),
+        "head": (12, 16, -12),
+        "jaw": (8, 0, 0),
+        "upperarm01.L": (-16, -10, 20),
+        "lowerarm01.L": (32, 0, 0),
+        "upperarm01.R": (10, 10, -16),
+        "lowerarm01.R": (28, 0, 0),
+        "upperleg01.L": (-14, 0, 9),
+        "lowerleg01.L": (22, 0, 0),
+        "upperleg01.R": (-8, 0, -7),
+        "lowerleg01.R": (18, 0, 0),
     },
     "fallen_abyss": {
         # Motionless crumpled figure in pit dust/ash
@@ -1654,9 +1704,9 @@ def build_all_child_workers(col_children, mats, sky_rider_anchors):
         c_idx += 1
 
     # GROUP 2: THE HERO JUMPER (Cleanly mid-air over the chasm, reaching right across open golden gap!)
-    children["hero_jumper"] = spawn_child(
+    jumper_rig, jumper_mesh = spawn_child(
         "Child_HERO_JUMPER",
-        Vector((-0.18, -1.35, 5.60)),
+        HERO_JUMPER_POS,
         rot_deg=(52.0, -12.0, 90.0),
         pose_key="hero_leap",
         scale=1.26,
@@ -1667,12 +1717,13 @@ def build_all_child_workers(col_children, mats, sky_rider_anchors):
         idx=c_idx,
         finger_mode="splay",
     )
+    children["hero_jumper"] = (jumper_rig, jumper_mesh)
     c_idx += 1
 
     # GROUP 3: THE HERO RESCUER ON PAPER AIRPLANE (Knees resting flush on banking wing, right hand bracing, left hand reaching!)
-    children["hero_rescuer"] = spawn_child(
+    rescuer_rig, rescuer_mesh = spawn_child(
         "Child_HERO_RESCUER",
-        Vector((2.76, -1.28, 5.18)),
+        HERO_RESCUER_POS,
         rot_deg=(22.0, -16.0, -88.0),
         pose_key="hero_rescuer",
         scale=1.26,
@@ -1683,14 +1734,18 @@ def build_all_child_workers(col_children, mats, sky_rider_anchors):
         idx=c_idx,
         finger_mode="splay",
     )
+    # Lock the kneeling hips onto the left wing so the rescuer never floats above the paper.
+    _seat_rig_pelvis(rescuer_rig, HERO_RESCUER_POS)
+    children["hero_rescuer"] = (rescuer_rig, rescuer_mesh)
+    _clasp_hero_hands(jumper_rig, rescuer_rig)
     c_idx += 1
 
-    # GROUP 4: THE SKY ASCENSION RIDERS (6 kids soaring on open books & squadron paper airplanes!)
+    # GROUP 4: THE SKY ASCENSION RIDERS (6 kids seated cleanly on open books & squadron paper airplanes!)
     for i, anchor in enumerate(sky_rider_anchors):
-        loc = anchor["rider_pos"]
+        loc = anchor["seat_world"]
         rot = anchor["rider_rot_deg"]
         sc = anchor["rider_scale"]
-        spawn_child(
+        rig, mesh = spawn_child(
             f"Child_SkyRider_{i + 1:02d}",
             loc,
             rot,
@@ -1703,6 +1758,8 @@ def build_all_child_workers(col_children, mats, sky_rider_anchors):
             idx=c_idx,
             finger_mode="splay",
         )
+        # Plant the hips on the book gutter / plane keel instead of letting the child hover.
+        _seat_rig_pelvis(rig, loc + Vector((0.0, 0.0, 0.055 * sc)))
         c_idx += 1
 
     # GROUP 5A: Cliff Face Climbers (4 children clinging desperately to rock_face_01 / rock_face_02!)
@@ -1732,33 +1789,55 @@ def build_all_child_workers(col_children, mats, sky_rider_anchors):
         hw = (hy + 1.10) / 2.05
         return -0.35 + math.exp(-(hu * hu * 1.05 + hw * hw * 1.15)) * 2.50 + 0.12 * math.sin(hx * 3.1 + hy * 2.7)
 
-    # Generate 34 overlapping bodies in 3 dense tiers directly across foreground heap (v=0.18..0.34, above scrim!)
+    # Generate 34 bodies draped in overlapping contour rings down the foreground heap,
+    # each one lying along the slope (heads/feet follow the surface) instead of floating in a random jumble.
+    heap_cx, heap_cy = 1.45, -1.10
     pit_corpse_specs = []
-    # Tier 1 (14 base-layer sprawled bodies around outer perimeter)
-    for ti in range(14):
-        ang = -2.2 + ti * (4.4 / 13.0)
-        rad = rng_pit.uniform(1.05, 1.62)
-        px = 1.45 + math.cos(ang) * rad * 1.10
-        py = -1.10 + math.sin(ang) * rad * 0.90
-        rot = (rng_pit.choice([-86, 86]) + rng_pit.uniform(-14, 14), rng_pit.uniform(-24, 24), rng_pit.uniform(-160, 160))
-        pit_corpse_specs.append((px, py, 0.14, rot, rng_pit.uniform(0.98, 1.08), "fallen_abyss"))
-    # Tier 2 (12 middle tangled cross-stacked bodies)
-    for ti in range(12):
-        ang = rng_pit.uniform(-3.14, 3.14)
-        rad = rng_pit.uniform(0.48, 1.02)
-        px = 1.45 + math.cos(ang) * rad * 1.10
-        py = -1.10 + math.sin(ang) * rad * 0.90
-        rot = (rng_pit.choice([-78, 82]) + rng_pit.uniform(-16, 16), rng_pit.uniform(-28, 28), rng_pit.uniform(-170, 170))
-        pit_corpse_specs.append((px, py, 0.34, rot, rng_pit.uniform(1.00, 1.10), "tumble_fall" if ti % 3 == 0 else "fallen_abyss"))
-    # Tier 3 (8 upper crown-tier bodies draped across top of mountain)
-    for ti in range(8):
-        px = 1.45 + rng_pit.uniform(-0.68, 0.68)
-        py = -1.10 + rng_pit.uniform(-0.58, 0.58)
-        rot = (rng_pit.choice([-88, 76]) + rng_pit.uniform(-12, 12), rng_pit.uniform(-30, 30), rng_pit.uniform(-170, 170))
-        pit_corpse_specs.append((px, py, 0.54, rot, rng_pit.uniform(1.02, 1.12), "fallen_abyss"))
+    ring_specs = [
+        (0.52, 4, 0.98, 1.06),
+        (0.94, 8, 1.00, 1.08),
+        (1.36, 10, 1.02, 1.10),
+        (1.80, 9, 1.00, 1.12),
+    ]
+    for ri, (rad, count, smin, smax) in enumerate(ring_specs):
+        for k in range(count):
+            theta = (k + 0.5 * (ri % 2)) * (2.0 * math.pi / count) + rng_pit.uniform(-0.12, 0.12)
+            r = rad + rng_pit.uniform(-0.12, 0.12)
+            cx = heap_cx + math.cos(theta) * r
+            cy = heap_cy + math.sin(theta) * r
+            # Lie along the contour, alternating head direction, with a little organic skew.
+            tangent = theta + (math.pi if (k + ri) % 2 else 0.0) + rng_pit.uniform(-0.30, 0.30)
+            hx, hy = -math.sin(tangent), math.cos(tangent)
+            sc = rng_pit.uniform(smin, smax)
+            half_len = 0.64 * sc
+            fx, fy = cx - hx * half_len, cy - hy * half_len
+            z_feet = _heap_surface_z(fx, fy)
+            z_head = _heap_surface_z(fx + hx * 2.0 * half_len, fy + hy * 2.0 * half_len)
+            slope = math.degrees(math.atan2(z_head - z_feet, 2.0 * half_len))
+            loc = (fx, fy, z_feet + 0.12 + rng_pit.uniform(-0.02, 0.04))
+            rot = (
+                -90.0 + slope + rng_pit.uniform(-7.0, 7.0),
+                rng_pit.uniform(-12.0, 12.0),
+                math.degrees(tangent),
+            )
+            pose = "heap_rest" if (k + ri) % 3 else "fallen_abyss"
+            pit_corpse_specs.append((loc, rot, sc, pose))
+    # Three bodies slumped over the summit, breaking the ring pattern.
+    for k in range(3):
+        ang = rng_pit.uniform(0.0, 2.0 * math.pi)
+        r = rng_pit.uniform(0.10, 0.28)
+        cx = heap_cx + math.cos(ang) * r
+        cy = heap_cy + math.sin(ang) * r
+        sc = rng_pit.uniform(1.00, 1.08)
+        loc = (cx, cy, _heap_surface_z(cx, cy) + 0.12)
+        rot = (
+            -90.0 + rng_pit.uniform(-14.0, 14.0),
+            rng_pit.uniform(-18.0, 18.0),
+            rng_pit.uniform(-180.0, 180.0),
+        )
+        pit_corpse_specs.append((loc, rot, sc, "fallen_abyss"))
 
-    for ci, (px, py, dz_above, rot, sc, p_key) in enumerate(pit_corpse_specs):
-        loc = (px, py, _heap_surface_z(px, py) + dz_above)
+    for ci, (loc, rot, sc, p_key) in enumerate(pit_corpse_specs):
         c_rig, c_mesh = spawn_child(
             f"Child_PitCorpse_{ci + 1:02d}",
             loc,
@@ -2109,32 +2188,45 @@ def build_vehicles_of_escape(col_vehicles, mats):
 
     books_spec = [
         # (name, loc, span_w, depth_h, rot_deg, rider_scale)
-        ("Sky_OpenBook_01", Vector((3.35, 3.6, 8.25)), 2.05, 1.48, (22.0, -24.0, -26.0), 1.20),
-        ("Sky_OpenBook_02", Vector((4.85, 6.8, 10.15)), 1.85, 1.34, (26.0, -18.0, -34.0), 1.00),
-        ("Sky_OpenBook_03", Vector((2.65, 8.4, 11.20)), 1.65, 1.20, (24.0, -28.0, -18.0), 0.90),
+        ("Sky_OpenBook_01", Vector((3.35, 3.6, 8.25)), 2.05, 1.48, (22.0, -24.0, -26.0), 1.32),
+        ("Sky_OpenBook_02", Vector((4.85, 6.8, 10.15)), 1.85, 1.34, (26.0, -18.0, -34.0), 1.22),
+        ("Sky_OpenBook_03", Vector((2.65, 8.4, 11.20)), 1.65, 1.20, (24.0, -28.0, -18.0), 1.12),
     ]
+    book_yaw_off = (-5.0, 4.0, -3.0)
     for i, (nm, loc, sw, dh, rot, rsc) in enumerate(books_spec):
         bk = _create_open_antique_book(nm, sw, dh, mats, col_vehicles, page_keys[i:] + page_keys[:i])
         bk.location = loc
         bk.rotation_euler = tuple(math.radians(a) for a in rot)
+        bpy.context.view_layer.update()
+        # Sit in the open gutter near the front edge, facing the viewer, legs over the edge.
+        seat_local = Vector((0.0, -dh * 0.42, 0.0054 * sw + 0.02))
         sky_rider_anchors.append({
-            "rider_pos": loc + Vector((0.0, 0.0, 0.14)),
-            "rider_rot_deg": (rot[0] * 0.4, rot[1] * 0.4, -125.0 + i * 12.0),
+            "vehicle": bk,
+            "seat_local": seat_local,
+            "seat_world": bk.matrix_world @ seat_local,
+            "rider_rot_deg": (8.0 + rot[0] * 0.12, rot[1] * 0.22, rot[2] + book_yaw_off[i]),
             "rider_scale": rsc,
         })
 
     planes_spec = [
-        ("Sky_PaperPlane_01", Vector((1.75, 4.4, 8.85)), 2.25, 1.95, (28.0, -16.0, -35.0), 1.10, "parchment_11"),
-        ("Sky_PaperPlane_02", Vector((4.40, 5.2, 7.65)), 2.15, 1.85, (24.0, -24.0, -28.0), 1.12, "parchment_14"),
-        ("Sky_PaperPlane_03", Vector((5.85, 9.5, 11.95)), 1.80, 1.55, (30.0, -14.0, -40.0), 0.80, "parchment_17"),
+        ("Sky_PaperPlane_01", Vector((1.75, 4.4, 8.85)), 2.25, 1.95, (28.0, -16.0, -35.0), 1.28, "parchment_11"),
+        ("Sky_PaperPlane_02", Vector((4.40, 5.2, 7.65)), 2.15, 1.85, (24.0, -24.0, -28.0), 1.26, "parchment_14"),
+        ("Sky_PaperPlane_03", Vector((5.85, 9.5, 11.95)), 1.80, 1.55, (30.0, -14.0, -40.0), 1.05, "parchment_17"),
     ]
+    plane_yaw_off = (3.0, -4.0, 2.0)
     for i, (nm, loc, ln, ws, rot, rsc, mkey) in enumerate(planes_spec):
         pl = _create_folded_paper_airplane(nm, ln, ws, mats[mkey], col_vehicles, camber_deg=10.0)
         pl.location = loc
         pl.rotation_euler = tuple(math.radians(a) for a in rot)
+        bpy.context.view_layer.update()
+        # Sit in the tail notch (between the two fold ridges), facing the viewer.
+        u_seat = 0.30
+        seat_local = Vector((0.0, -ln * (0.5 - u_seat), 0.02 * ln * (1.0 - u_seat) + 0.015))
         sky_rider_anchors.append({
-            "rider_pos": loc + Vector((0.0, 0.0, 0.10)),
-            "rider_rot_deg": (rot[0] * 0.45, rot[1] * 0.35, -135.0 + i * 10.0),
+            "vehicle": pl,
+            "seat_local": seat_local,
+            "seat_world": pl.matrix_world @ seat_local,
+            "rider_rot_deg": (10.0 + rot[0] * 0.10, rot[1] * 0.22, rot[2] + plane_yaw_off[i]),
             "rider_scale": rsc,
         })
 

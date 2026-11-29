@@ -532,97 +532,311 @@ def make_master_rusted_steel_material(name="Mat_RustedSteel", spike_tip_stain=Fa
 
 def make_capitalist_overcoat_material():
     """
-    Coherent Composite Overcoat stitched from 1912 emerald greenback dollar bills &
-    crinkled paper grain above, transitioning smoothly into heavy caked earth/mud dirt
-    across the lower coat skirt, legs, and hem! (NO shiny Voronoi foil across coat.)
+    Composite robber-baron overcoat — a true procedural STEEL + COAL + MONEY + DIRT mix:
+      * Riveted boiler-steel & rusted plate base across chest, shoulders, back and cape.
+      * Torn 1912 greenback bills plastered over the steel in irregular islands
+        (never a full money wallpaper — bare steel & seams stay visible between bills).
+      * Caked earth/mud climbing the lower skirt, hem and cuffs.
+      * Anthracite coal soot packed into the shoulders, spine and deep seams.
+    The mix reads from every camera angle, including the back/cape.
     """
     mat, nt, bsdf, out = _new_mat("Mat_CapitalistWool")
-    tc, mp_b = _add_mapping(nt, (1.15, 1.15, 1.85), coord_type="Object", loc=(-1200, 200))
-    tc_d, mp_d = _add_mapping(nt, (3.2, 3.2, 3.2), coord_type="Object", loc=(-1200, -240))
-    p_pre = "ambientcg/Paper003_8K-PNG/Paper003_8K-PNG"
-    g_pre = "ambientcg/Ground037_8K-PNG/Ground037_8K-PNG"
 
-    p_col = _tex(nt, f"{p_pre}_Color.png", "sRGB", mp_d.outputs["Vector"], (-880, 120), box_proj=True)
-    p_rgh = _tex(nt, f"{p_pre}_Roughness.png", "Non-Color", mp_d.outputs["Vector"], (-880, -100), box_proj=True)
-    g_col = _tex(nt, f"{g_pre}_Color.png", "sRGB", mp_d.outputs["Vector"], (-880, -340), box_proj=True)
-    g_rgh = _tex(nt, f"{g_pre}_Roughness.png", "Non-Color", mp_d.outputs["Vector"], (-880, -560), box_proj=True)
-    g_nor = _tex(nt, f"{g_pre}_NormalGL.png", "Non-Color", mp_d.outputs["Vector"], (-880, -780), box_proj=True)
+    # ---- coordinate spaces (Object coords stay glued to coat/cape as it deforms) ----
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    tc.location = (-1640, 0)
+
+    def _map(scale, loc):
+        mp = nt.nodes.new("ShaderNodeMapping")
+        mp.inputs["Scale"].default_value = scale
+        mp.location = loc
+        nt.links.new(tc.outputs["Object"], mp.inputs["Vector"])
+        return mp
+
+    mp_steel = _map((2.6, 2.6, 2.6), (-1440, 560))
+    mp_bill = _map((1.85, 1.85, 2.55), (-1440, 300))
+    mp_dirt = _map((3.2, 3.2, 3.2), (-1440, 20))
+    mp_paper = _map((7.0, 7.0, 7.0), (-1440, -260))
+
+    # ---- PBR texture set ----
+    m_pre = "ambientcg/Metal034_8K-PNG/Metal034_8K-PNG"
+    r_pre = "polyhaven/textures/rusty_metal_03/rusty_metal_03"
+    g_pre = "ambientcg/Ground037_8K-PNG/Ground037_8K-PNG"
+    p_pre = "ambientcg/Paper003_8K-PNG/Paper003_8K-PNG"
+
+    m_col = _tex(nt, f"{m_pre}_Color.png", "sRGB", mp_steel.outputs["Vector"], (-1160, 660), box_proj=True)
+    m_rgh = _tex(nt, f"{m_pre}_Roughness.png", "Non-Color", mp_steel.outputs["Vector"], (-1160, 440), box_proj=True)
+    m_nor = _tex(nt, f"{m_pre}_NormalGL.png", "Non-Color", mp_steel.outputs["Vector"], (-1160, 220), box_proj=True)
+    r_col = _tex(nt, f"{r_pre}_diff_8k.exr", "Linear Rec.709", mp_steel.outputs["Vector"], (-1160, 0), box_proj=True)
+
+    g_col = _tex(nt, f"{g_pre}_Color.png", "sRGB", mp_dirt.outputs["Vector"], (-1160, -220), box_proj=True)
+    g_rgh = _tex(nt, f"{g_pre}_Roughness.png", "Non-Color", mp_dirt.outputs["Vector"], (-1160, -440), box_proj=True)
+    g_nor = _tex(nt, f"{g_pre}_NormalGL.png", "Non-Color", mp_dirt.outputs["Vector"], (-1160, -660), box_proj=True)
+
+    p_col = _tex(nt, f"{p_pre}_Color.png", "sRGB", mp_paper.outputs["Vector"], (-900, -260), box_proj=True)
+    p_nor = _tex(nt, f"{p_pre}_NormalGL.png", "Non-Color", mp_paper.outputs["Vector"], (-900, -480), box_proj=True)
 
     b_node = nt.nodes.new("ShaderNodeTexImage")
     b_node.image = _build_1912_banknote_image()
     b_node.projection = "BOX"
-    b_node.projection_blend = 0.15
+    b_node.projection_blend = 0.18
     b_node.extension = "REPEAT"
-    b_node.location = (-880, 380)
-    nt.links.new(mp_b.outputs["Vector"], b_node.inputs["Vector"])
+    b_node.location = (-1160, 880)
+    nt.links.new(mp_bill.outputs["Vector"], b_node.inputs["Vector"])
 
-    # Mud/dirt transition from boots/skirt (Generated Z < 0.44 -> 100% dirt) to upper dollar-bill coat
+    # ---- masks ----
     sep = nt.nodes.new("ShaderNodeSeparateXYZ")
-    sep.location = (-680, 680)
+    sep.location = (-1440, 820)
     nt.links.new(tc.outputs["Generated"], sep.inputs["Vector"])
 
-    dirt_n = nt.nodes.new("ShaderNodeTexNoise")
-    dirt_n.inputs["Scale"].default_value = 3.2
-    dirt_n.inputs["Detail"].default_value = 6.0
-    dirt_n.location = (-680, 880)
-    nt.links.new(tc.outputs["Object"], dirt_n.inputs["Vector"])
+    # 0 at the hem -> 1 at the shoulders/back; bills prefer the upper coat.
+    z_up = nt.nodes.new("ShaderNodeMapRange")
+    z_up.inputs["From Min"].default_value = 0.12
+    z_up.inputs["From Max"].default_value = 0.62
+    z_up.inputs["To Min"].default_value = 0.0
+    z_up.inputs["To Max"].default_value = 1.0
+    z_up.location = (-1200, 820)
+    nt.links.new(sep.outputs["Z"], z_up.inputs["Value"])
 
-    n_add = nt.nodes.new("ShaderNodeMath")
-    n_add.operation = "MULTIPLY_ADD"
-    n_add.inputs[1].default_value = 0.24
-    n_add.location = (-440, 740)
-    nt.links.new(dirt_n.outputs["Fac"], n_add.inputs[0])
-    nt.links.new(sep.outputs["Z"], n_add.inputs[2])
+    # Broad noise cells -> irregular plastered bill islands (~35-40% of the upper coat).
+    patch_noise = nt.nodes.new("ShaderNodeTexNoise")
+    patch_noise.inputs["Scale"].default_value = 3.4
+    patch_noise.inputs["Detail"].default_value = 7.0
+    patch_noise.inputs["Roughness"].default_value = 0.62
+    patch_noise.location = (-1200, 1040)
+    nt.links.new(tc.outputs["Object"], patch_noise.inputs["Vector"])
 
-    dirt_ramp = nt.nodes.new("ShaderNodeMapRange")
-    dirt_ramp.inputs["From Min"].default_value = 0.26
-    dirt_ramp.inputs["From Max"].default_value = 0.56
-    dirt_ramp.inputs["To Min"].default_value = 1.0
-    dirt_ramp.inputs["To Max"].default_value = 0.08
-    dirt_ramp.location = (-200, 740)
-    nt.links.new(n_add.outputs["Value"], dirt_ramp.inputs["Value"])
+    patch_ramp = nt.nodes.new("ShaderNodeValToRGB")
+    patch_ramp.location = (-980, 1040)
+    patch_ramp.color_ramp.elements[0].position = 0.46
+    patch_ramp.color_ramp.elements[0].color = (0.0, 0.0, 0.0, 1.0)
+    patch_ramp.color_ramp.elements[1].position = 0.54
+    patch_ramp.color_ramp.elements[1].color = (1.0, 1.0, 1.0, 1.0)
 
-    # Rich emerald greenback money blend (with Paper003 fiber + slight soot vignette via AO)
-    money_mul = _mix_rgba(nt, "MULTIPLY", 0.92, (-460, 320))
+    # Ragged torn edges: high-frequency noise perturbs the island threshold.
+    tear_noise = nt.nodes.new("ShaderNodeTexNoise")
+    tear_noise.inputs["Scale"].default_value = 9.0
+    tear_noise.inputs["Detail"].default_value = 5.0
+    tear_noise.location = (-1200, 1240)
+    nt.links.new(tc.outputs["Object"], tear_noise.inputs["Vector"])
+
+    patch_mix_a = nt.nodes.new("ShaderNodeMath")
+    patch_mix_a.operation = "MULTIPLY"
+    patch_mix_a.inputs[1].default_value = 0.72
+    patch_mix_a.location = (-1180, 1120)
+    nt.links.new(patch_noise.outputs["Fac"], patch_mix_a.inputs[0])
+
+    patch_mix_b = nt.nodes.new("ShaderNodeMath")
+    patch_mix_b.operation = "MULTIPLY"
+    patch_mix_b.inputs[1].default_value = 0.28
+    patch_mix_b.location = (-1180, 1240)
+    nt.links.new(tear_noise.outputs["Fac"], patch_mix_b.inputs[0])
+
+    patch_mix = nt.nodes.new("ShaderNodeMath")
+    patch_mix.operation = "ADD"
+    patch_mix.location = (-1020, 1180)
+    nt.links.new(patch_mix_a.outputs["Value"], patch_mix.inputs[0])
+    nt.links.new(patch_mix_b.outputs["Value"], patch_mix.inputs[1])
+    nt.links.new(patch_mix.outputs["Value"], patch_ramp.inputs["Fac"])
+
+    money_mask_a = nt.nodes.new("ShaderNodeMath")
+    money_mask_a.operation = "MULTIPLY"
+    money_mask_a.location = (-740, 1040)
+    nt.links.new(patch_ramp.outputs["Color"], money_mask_a.inputs[0])
+    nt.links.new(z_up.outputs["Result"], money_mask_a.inputs[1])
+
+    money_mask = money_mask_a
+
+    # Mud climbs the lower coat; noise breaks the boundary into splashes.
+    dirt_noise = nt.nodes.new("ShaderNodeTexNoise")
+    dirt_noise.inputs["Scale"].default_value = 3.2
+    dirt_noise.inputs["Detail"].default_value = 6.0
+    dirt_noise.location = (-1200, 620)
+    nt.links.new(tc.outputs["Object"], dirt_noise.inputs["Vector"])
+
+    dirt_add = nt.nodes.new("ShaderNodeMath")
+    dirt_add.operation = "MULTIPLY_ADD"
+    dirt_add.inputs[1].default_value = 0.28
+    dirt_add.location = (-980, 620)
+    nt.links.new(dirt_noise.outputs["Fac"], dirt_add.inputs[0])
+    nt.links.new(sep.outputs["Z"], dirt_add.inputs[2])
+
+    dirt_mask = nt.nodes.new("ShaderNodeMapRange")
+    dirt_mask.inputs["From Min"].default_value = 0.28
+    dirt_mask.inputs["From Max"].default_value = 0.60
+    dirt_mask.inputs["To Min"].default_value = 1.0
+    dirt_mask.inputs["To Max"].default_value = 0.0
+    dirt_mask.location = (-740, 620)
+    nt.links.new(dirt_add.outputs["Value"], dirt_mask.inputs["Value"])
+
+    # Coal soot packed into shoulders, spine & seams; stronger on the back (+Y).
+    soot_noise = nt.nodes.new("ShaderNodeTexNoise")
+    soot_noise.inputs["Scale"].default_value = 4.6
+    soot_noise.inputs["Detail"].default_value = 8.0
+    soot_noise.inputs["Roughness"].default_value = 0.68
+    soot_noise.location = (-1200, 400)
+    nt.links.new(tc.outputs["Object"], soot_noise.inputs["Vector"])
+
+    soot_ramp = nt.nodes.new("ShaderNodeValToRGB")
+    soot_ramp.location = (-980, 400)
+    soot_ramp.color_ramp.elements[0].position = 0.48
+    soot_ramp.color_ramp.elements[0].color = (0.0, 0.0, 0.0, 1.0)
+    soot_ramp.color_ramp.elements[1].position = 0.58
+    soot_ramp.color_ramp.elements[1].color = (1.0, 1.0, 1.0, 1.0)
+    nt.links.new(soot_noise.outputs["Fac"], soot_ramp.inputs["Fac"])
+
+    back_fac = nt.nodes.new("ShaderNodeMapRange")
+    back_fac.inputs["From Min"].default_value = -0.15
+    back_fac.inputs["From Max"].default_value = 0.55
+    back_fac.inputs["To Min"].default_value = 0.35
+    back_fac.inputs["To Max"].default_value = 1.0
+    back_fac.location = (-1200, 200)
+    nt.links.new(sep.outputs["Y"], back_fac.inputs["Value"])
+
+    soot_mask_a = nt.nodes.new("ShaderNodeMath")
+    soot_mask_a.operation = "MULTIPLY"
+    soot_mask_a.location = (-740, 400)
+    nt.links.new(soot_ramp.outputs["Color"], soot_mask_a.inputs[0])
+    nt.links.new(back_fac.outputs["Result"], soot_mask_a.inputs[1])
+
+    soot_mask = nt.nodes.new("ShaderNodeMath")
+    soot_mask.operation = "MULTIPLY"
+    soot_mask.inputs[1].default_value = 0.55
+    soot_mask.location = (-540, 400)
+    nt.links.new(soot_mask_a.outputs["Value"], soot_mask.inputs[0])
+
+    # ---- colors ----
+    steel_mix = _mix_rgba(nt, "MIX", 0.38, (-900, 560))
+    nt.links.new(m_col.outputs["Color"], steel_mix.inputs[6])
+    nt.links.new(r_col.outputs["Color"], steel_mix.inputs[7])
+
+    steel_hsv = nt.nodes.new("ShaderNodeHueSaturation")
+    steel_hsv.inputs["Saturation"].default_value = 0.40
+    steel_hsv.inputs["Value"].default_value = 0.54
+    steel_hsv.location = (-680, 560)
+    nt.links.new(steel_mix.outputs[2], steel_hsv.inputs["Color"])
+
+    money_mul = _mix_rgba(nt, "MULTIPLY", 0.92, (-900, 840))
     nt.links.new(b_node.outputs["Color"], money_mul.inputs[6])
     nt.links.new(p_col.outputs["Color"], money_mul.inputs[7])
 
-    ao = nt.nodes.new("ShaderNodeAmbientOcclusion")
-    ao.samples = 8
-    ao.inputs["Distance"].default_value = 0.45
-    ao.location = (-460, 520)
-
-    money_ao = _mix_rgba(nt, "MULTIPLY", 0.78, (-200, 340))
-    nt.links.new(money_mul.outputs[2], money_ao.inputs[6])
-    nt.links.new(ao.outputs["AO"], money_ao.inputs[7])
-
-    dirt_tint = _mix_rgba(nt, "MULTIPLY", 0.90, (-440, 80))
+    dirt_tint = _mix_rgba(nt, "MULTIPLY", 0.90, (-900, 300))
     nt.links.new(g_col.outputs["Color"], dirt_tint.inputs[6])
-    dirt_tint.inputs[7].default_value = (*hex_to_linear("#7D5634"), 1.0)
+    dirt_tint.inputs[7].default_value = (*hex_to_linear("#6E4B2F"), 1.0)
 
-    col_final = _mix_rgba(nt, "MIX", 0.5, (140, 340))
-    nt.links.new(dirt_ramp.outputs["Result"], col_final.inputs["Factor"])
-    nt.links.new(money_ao.outputs[2], col_final.inputs[6])
-    nt.links.new(dirt_tint.outputs[2], col_final.inputs[7])
+    coal_col = nt.nodes.new("ShaderNodeRGB")
+    coal_col.outputs[0].default_value = (*hex_to_linear("#0A0B0D"), 1.0)
+    coal_col.location = (-900, 80)
+
+    col_money = _mix_rgba(nt, "MIX", 0.5, (-420, 640))
+    nt.links.new(money_mask.outputs["Value"], col_money.inputs["Factor"])
+    nt.links.new(steel_hsv.outputs["Color"], col_money.inputs[6])
+    nt.links.new(money_mul.outputs[2], col_money.inputs[7])
+
+    col_dirt = _mix_rgba(nt, "MIX", 0.5, (-200, 640))
+    nt.links.new(dirt_mask.outputs["Result"], col_dirt.inputs["Factor"])
+    nt.links.new(col_money.outputs[2], col_dirt.inputs[6])
+    nt.links.new(dirt_tint.outputs[2], col_dirt.inputs[7])
+
+    col_final = _mix_rgba(nt, "MIX", 0.5, (20, 640))
+    nt.links.new(soot_mask.outputs["Value"], col_final.inputs["Factor"])
+    nt.links.new(col_dirt.outputs[2], col_final.inputs[6])
+    nt.links.new(coal_col.outputs[0], col_final.inputs[7])
     nt.links.new(col_final.outputs[2], bsdf.inputs["Base Color"])
 
-    bsdf.inputs["Metallic"].default_value = 0.04
-    _set_bsdf_input(bsdf, ("Sheen Weight", "Sheen"), 0.25)
-    _set_bsdf_input(bsdf, "Sheen Roughness", 0.65)
+    # ---- metallic / roughness per material zone ----
+    met_money = nt.nodes.new("ShaderNodeMix")
+    met_money.data_type = "FLOAT"
+    met_money.inputs[2].default_value = 0.68
+    met_money.inputs[3].default_value = 0.02
+    met_money.location = (-420, 400)
+    nt.links.new(money_mask.outputs["Value"], met_money.inputs["Factor"])
 
-    rgh_mix = nt.nodes.new("ShaderNodeMix")
-    rgh_mix.data_type = "FLOAT"
-    rgh_mix.inputs[2].default_value = 0.68
-    rgh_mix.inputs[3].default_value = 0.94
-    rgh_mix.location = (180, -40)
-    nt.links.new(dirt_ramp.outputs["Result"], rgh_mix.inputs["Factor"])
-    nt.links.new(rgh_mix.outputs[0], bsdf.inputs["Roughness"])
+    met_dirt = nt.nodes.new("ShaderNodeMix")
+    met_dirt.data_type = "FLOAT"
+    met_dirt.inputs[3].default_value = 0.0
+    met_dirt.location = (-200, 400)
+    nt.links.new(dirt_mask.outputs["Result"], met_dirt.inputs["Factor"])
+    nt.links.new(met_money.outputs[0], met_dirt.inputs[2])
+
+    met_final = nt.nodes.new("ShaderNodeMix")
+    met_final.data_type = "FLOAT"
+    met_final.inputs[3].default_value = 0.12
+    met_final.location = (20, 400)
+    nt.links.new(soot_mask.outputs["Value"], met_final.inputs["Factor"])
+    nt.links.new(met_dirt.outputs[0], met_final.inputs[2])
+    nt.links.new(met_final.outputs[0], bsdf.inputs["Metallic"])
+
+    steel_rgh = nt.nodes.new("ShaderNodeMapRange")
+    steel_rgh.inputs["To Min"].default_value = 0.36
+    steel_rgh.inputs["To Max"].default_value = 0.58
+    steel_rgh.location = (-680, 240)
+    nt.links.new(m_rgh.outputs["Color"], steel_rgh.inputs["Value"])
+
+    rgh_money = nt.nodes.new("ShaderNodeMix")
+    rgh_money.data_type = "FLOAT"
+    rgh_money.inputs[3].default_value = 0.64
+    rgh_money.location = (-420, 220)
+    nt.links.new(money_mask.outputs["Value"], rgh_money.inputs["Factor"])
+    nt.links.new(steel_rgh.outputs["Result"], rgh_money.inputs[2])
+
+    rgh_dirt = nt.nodes.new("ShaderNodeMix")
+    rgh_dirt.data_type = "FLOAT"
+    rgh_dirt.inputs[3].default_value = 0.92
+    rgh_dirt.location = (-200, 220)
+    nt.links.new(dirt_mask.outputs["Result"], rgh_dirt.inputs["Factor"])
+    nt.links.new(rgh_money.outputs[0], rgh_dirt.inputs[2])
+
+    rgh_final = nt.nodes.new("ShaderNodeMix")
+    rgh_final.data_type = "FLOAT"
+    rgh_final.inputs[3].default_value = 0.30
+    rgh_final.location = (20, 220)
+    nt.links.new(soot_mask.outputs["Value"], rgh_final.inputs["Factor"])
+    nt.links.new(rgh_dirt.outputs[0], rgh_final.inputs[2])
+    nt.links.new(rgh_final.outputs[0], bsdf.inputs["Roughness"])
+
+    # ---- normals: steel plates -> torn paper bills -> mud ----
+    nor_money = _mix_rgba(nt, "MIX", 0.5, (-420, -20))
+    nt.links.new(money_mask.outputs["Value"], nor_money.inputs["Factor"])
+    nt.links.new(m_nor.outputs["Color"], nor_money.inputs[6])
+    nt.links.new(p_nor.outputs["Color"], nor_money.inputs[7])
+
+    nor_dirt = _mix_rgba(nt, "MIX", 0.5, (-200, -20))
+    nt.links.new(dirt_mask.outputs["Result"], nor_dirt.inputs["Factor"])
+    nt.links.new(nor_money.outputs[2], nor_dirt.inputs[6])
+    nt.links.new(g_nor.outputs["Color"], nor_dirt.inputs[7])
 
     nmap = nt.nodes.new("ShaderNodeNormalMap")
-    nmap.inputs["Strength"].default_value = 0.85
-    nmap.location = (140, -440)
-    nt.links.new(g_nor.outputs["Color"], nmap.inputs["Color"])
-    nt.links.new(nmap.outputs["Normal"], bsdf.inputs["Normal"])
+    nmap.inputs["Strength"].default_value = 1.05
+    nmap.location = (140, -20)
+    nt.links.new(nor_dirt.outputs[2], nmap.inputs["Color"])
+
+    # Crisp riveted plate seams / torn bill edges catching the furnace rim light.
+    seam = nt.nodes.new("ShaderNodeTexVoronoi")
+    seam.feature = "DISTANCE_TO_EDGE"
+    seam.inputs["Scale"].default_value = 4.2
+    seam.inputs["Randomness"].default_value = 0.18
+    seam.location = (-420, -280)
+    nt.links.new(tc.outputs["Object"], seam.inputs["Vector"])
+
+    seam_ramp = nt.nodes.new("ShaderNodeValToRGB")
+    seam_ramp.location = (-200, -280)
+    seam_ramp.color_ramp.elements[0].position = 0.0
+    seam_ramp.color_ramp.elements[0].color = (0.0, 0.0, 0.0, 1.0)
+    seam_ramp.color_ramp.elements[1].position = 0.055
+    seam_ramp.color_ramp.elements[1].color = (1.0, 1.0, 1.0, 1.0)
+    nt.links.new(seam.outputs["Distance"], seam_ramp.inputs["Fac"])
+
+    bump = nt.nodes.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 0.28
+    bump.inputs["Distance"].default_value = 0.02
+    bump.location = (160, -280)
+    nt.links.new(seam_ramp.outputs["Color"], bump.inputs["Height"])
+    nt.links.new(nmap.outputs["Normal"], bump.inputs["Normal"])
+    nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+
+    _set_bsdf_input(bsdf, ("Sheen Weight", "Sheen"), 0.18)
+    _set_bsdf_input(bsdf, "Sheen Roughness", 0.62)
     return mat
 
 
@@ -1099,29 +1313,66 @@ def make_cigar_ember_material():
 # ==============================================================================
 
 def make_child_wool_material(name: str, tint_hex: str, roughness: float = 0.91):
-    """Crisp 1912 tailored period wool & linen (Fabric051 + herringbone weave, subtle aging, NO scary blotches)."""
+    """Crisp 1912 period wool/linen: visible weave, soot wear, and mud caked up the lower body."""
     mat, nt, bsdf, _ = _new_mat(name)
-    tc, mp = _add_mapping(nt, (11.5, 11.5, 11.5), coord_type="Object", loc=(-1000, 0))
-    f_pre = "ambientcg/Fabric051_8K-PNG/Fabric051_8K-PNG"
-    t_col = _tex(nt, f"{f_pre}_Color.png", "sRGB", mp.outputs["Vector"], (-660, 260), box_proj=True)
-    t_nor = _tex(nt, f"{f_pre}_NormalGL.png", "Non-Color", mp.outputs["Vector"], (-660, -180), box_proj=True)
+    tc, mp = _add_mapping(nt, (7.5, 7.5, 7.5), coord_type="Object", loc=(-1160, 0))
+    # Fabric051 is a bright tartan plaid — wrong for 1912 ragged wool.
+    # The resolved herringbone wool is a neutral fine weave that takes tint naturally.
+    w_pre = "polyhaven/textures/poly_wool_herringbone/poly_wool_herringbone"
+    t_col = _tex(nt, f"{w_pre}_diff_8k.exr", "Linear Rec.709", mp.outputs["Vector"], (-860, 320), box_proj=True)
+    t_nor = _tex(nt, f"{w_pre}_nor_gl_8k.exr", "Non-Color", mp.outputs["Vector"], (-860, -120), box_proj=True)
 
-    tint = _mix_rgba(nt, "MULTIPLY", 0.88, (-240, 260))
+    tint = _mix_rgba(nt, "MULTIPLY", 0.88, (-600, 320))
     nt.links.new(t_col.outputs["Color"], tint.inputs[6])
     tint.inputs[7].default_value = (*hex_to_linear(tint_hex), 1.0)
 
-    # Gentle natural fabric wear variation (avoid harsh black disease spots!)
+    # Natural fiber wear variation (warm dust, not black disease blotches).
     gn = nt.nodes.new("ShaderNodeTexNoise")
-    gn.inputs["Scale"].default_value = 2.6
-    gn.inputs["Detail"].default_value = 4.0
-    gn.location = (-460, 480)
+    gn.inputs["Scale"].default_value = 3.4
+    gn.inputs["Detail"].default_value = 5.0
+    gn.location = (-860, 540)
     nt.links.new(tc.outputs["Object"], gn.inputs["Vector"])
 
-    grime = _mix_rgba(nt, "MIX", 0.12, (20, 260))
+    grime = _mix_rgba(nt, "MIX", 0.16, (-600, 540))
     nt.links.new(gn.outputs["Fac"], grime.inputs["Factor"])
     nt.links.new(tint.outputs[2], grime.inputs[6])
-    grime.inputs[7].default_value = (0.09, 0.08, 0.072, 1.0)
-    nt.links.new(grime.outputs[2], bsdf.inputs["Base Color"])
+    grime.inputs[7].default_value = (0.075, 0.062, 0.050, 1.0)
+
+    # Mud/dust climbing trousers, skirt and cuffs (Generated Z of the body shell).
+    sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+    sep.location = (-1160, -420)
+    nt.links.new(tc.outputs["Generated"], sep.inputs["Vector"])
+
+    dirt_noise = nt.nodes.new("ShaderNodeTexNoise")
+    dirt_noise.inputs["Scale"].default_value = 4.0
+    dirt_noise.inputs["Detail"].default_value = 6.0
+    dirt_noise.location = (-860, -420)
+    nt.links.new(tc.outputs["Object"], dirt_noise.inputs["Vector"])
+
+    dirt_add = nt.nodes.new("ShaderNodeMath")
+    dirt_add.operation = "MULTIPLY_ADD"
+    dirt_add.inputs[1].default_value = 0.28
+    dirt_add.location = (-620, -420)
+    nt.links.new(dirt_noise.outputs["Fac"], dirt_add.inputs[0])
+    nt.links.new(sep.outputs["Z"], dirt_add.inputs[2])
+
+    dirt_mask = nt.nodes.new("ShaderNodeMapRange")
+    dirt_mask.inputs["From Min"].default_value = 0.14
+    dirt_mask.inputs["From Max"].default_value = 0.48
+    dirt_mask.inputs["To Min"].default_value = 1.0
+    dirt_mask.inputs["To Max"].default_value = 0.0
+    dirt_mask.location = (-380, -420)
+    nt.links.new(dirt_add.outputs["Value"], dirt_mask.inputs["Value"])
+
+    dirt_col = nt.nodes.new("ShaderNodeRGB")
+    dirt_col.outputs[0].default_value = (*hex_to_linear("#4A3422"), 1.0)
+    dirt_col.location = (-620, -620)
+
+    col_dirt = _mix_rgba(nt, "MIX", 0.5, (-140, 540))
+    nt.links.new(dirt_mask.outputs["Result"], col_dirt.inputs["Factor"])
+    nt.links.new(grime.outputs[2], col_dirt.inputs[6])
+    nt.links.new(dirt_col.outputs[0], col_dirt.inputs[7])
+    nt.links.new(col_dirt.outputs[2], bsdf.inputs["Base Color"])
 
     bsdf.inputs["Roughness"].default_value = roughness
     _set_bsdf_input(bsdf, ("Sheen Weight", "Sheen"), 0.55)
@@ -1129,7 +1380,7 @@ def make_child_wool_material(name: str, tint_hex: str, roughness: float = 0.91):
     _set_bsdf_input(bsdf, "Specular IOR Level", 0.12)
 
     nmap = nt.nodes.new("ShaderNodeNormalMap")
-    nmap.inputs["Strength"].default_value = 0.52
+    nmap.inputs["Strength"].default_value = 0.85
     nmap.location = (100, -180)
     nt.links.new(t_nor.outputs["Color"], nmap.inputs["Color"])
     nt.links.new(nmap.outputs["Normal"], bsdf.inputs["Normal"])
@@ -1164,82 +1415,135 @@ def make_worn_leather_material(name="Mat_WornLeather", tint_hex="#3A281D", tex_i
     return mat
 
 
-def make_grimy_skin_material(name="Mat_ChildSkin", base_hex="#D2A27E", soot_amt=0.10, use_mpfb_uv=True):
+def make_grimy_skin_material(name="Mat_ChildSkin", base_hex="#D2A27E", soot_amt=0.20, use_mpfb_uv=True):
     """
-    Clean natural 1912 human child skin shader:
-    - Smooth warm dermis with subtle bloodflow warmth (zero creepy black splotches!)
-    - Random Walk Subsurface Scattering [1.0, 0.38, 0.22]
-    - Light dusty workshop patina (warm umber dust, never necrotic charcoal)
+    Real 1912 child worker skin, readable at poster distance:
+    - Warm dermis with visible macro bloodflow mottling (redder cheeks/ears, paler chest)
+    - Random Walk SSS [1.0, 0.38, 0.22] at a believable weight (not waxy plastic)
+    - Real pore + crease micro-bump, so faces are not smooth mannequin surfaces
+    - Workshop dust/soot packed on shins, knees and forearms/hands, face kept cleaner
     """
     mat, nt, bsdf, _ = _new_mat(name)
     tc = nt.nodes.new("ShaderNodeTexCoord")
-    tc.location = (-1200, 0)
+    tc.location = (-1400, 0)
 
-    # Gentle macro warmth variation
+    # ---- macro bloodflow mottling (scale tuned to a 1.27 m body, not to a building) ----
     mottle = nt.nodes.new("ShaderNodeTexNoise")
-    mottle.inputs["Scale"].default_value = 2.2
-    mottle.inputs["Detail"].default_value = 4.0
-    mottle.inputs["Roughness"].default_value = 0.50
-    mottle.location = (-900, 420)
+    mottle.inputs["Scale"].default_value = 7.5
+    mottle.inputs["Detail"].default_value = 5.0
+    mottle.inputs["Roughness"].default_value = 0.55
+    mottle.location = (-1120, 520)
     nt.links.new(tc.outputs["Object"], mottle.inputs["Vector"])
 
-    skin_var = _mix_rgba(nt, "MIX", 0.5, (-580, 380))
-    nt.links.new(mottle.outputs["Fac"], skin_var.inputs["Factor"])
     r0, g0, b0 = hex_to_linear(base_hex)
-    skin_var.inputs[6].default_value = (r0 * 0.94, g0 * 0.91, b0 * 0.88, 1.0)
-    skin_var.inputs[7].default_value = (min(1.0, r0 * 1.06), min(1.0, g0 * 1.02), min(1.0, b0 * 0.98), 1.0)
+    skin_var = _mix_rgba(nt, "MIX", 0.5, (-820, 520))
+    nt.links.new(mottle.outputs["Fac"], skin_var.inputs["Factor"])
+    skin_var.inputs[6].default_value = (r0 * 0.84, g0 * 0.82, b0 * 0.80, 1.0)
+    skin_var.inputs[7].default_value = (min(1.0, r0 * 1.10), min(1.0, g0 * 1.02), min(1.0, b0 * 0.96), 1.0)
 
     base_out = skin_var.outputs[2]
 
-    # Very light subtle coal-dust warmth on limbs (never harsh black!)
+    # ---- dust / soot mask: strong low on shins & boots, weaker on the face ----
+    sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+    sep.location = (-1120, 300)
+    nt.links.new(tc.outputs["Generated"], sep.inputs["Vector"])
+
     sn = nt.nodes.new("ShaderNodeTexNoise")
-    sn.inputs["Scale"].default_value = 2.5
-    sn.inputs["Detail"].default_value = 4.0
-    sn.inputs["Roughness"].default_value = 0.55
-    sn.location = (-660, 140)
+    sn.inputs["Scale"].default_value = 5.5
+    sn.inputs["Detail"].default_value = 6.0
+    sn.inputs["Roughness"].default_value = 0.62
+    sn.location = (-1120, 120)
     nt.links.new(tc.outputs["Object"], sn.inputs["Vector"])
 
-    sr = nt.nodes.new("ShaderNodeValToRGB")
-    sr.location = (-380, 140)
-    sr.color_ramp.elements[0].position = 0.52
-    sr.color_ramp.elements[0].color = (0.0, 0.0, 0.0, 1.0)
-    sr.color_ramp.elements[1].position = 0.90
-    sr.color_ramp.elements[1].color = (soot_amt, soot_amt, soot_amt, 1.0)
-    nt.links.new(sn.outputs["Fac"], sr.inputs["Fac"])
+    dust_add = nt.nodes.new("ShaderNodeMath")
+    dust_add.operation = "MULTIPLY_ADD"
+    dust_add.inputs[1].default_value = 0.30
+    dust_add.location = (-880, 200)
+    nt.links.new(sn.outputs["Fac"], dust_add.inputs[0])
+    nt.links.new(sep.outputs["Z"], dust_add.inputs[2])
 
-    mix = _mix_rgba(nt, "MIX", 0.5, (40, 260))
+    dust_z = nt.nodes.new("ShaderNodeMapRange")
+    dust_z.inputs["From Min"].default_value = 0.52
+    dust_z.inputs["From Max"].default_value = 0.92
+    dust_z.inputs["To Min"].default_value = 1.0
+    dust_z.inputs["To Max"].default_value = 0.0
+    dust_z.location = (-660, 200)
+    nt.links.new(dust_add.outputs["Value"], dust_z.inputs["Value"])
+
+    # Hands and forearms sit at mid height but at the body's outer X.
+    ax = nt.nodes.new("ShaderNodeMath")
+    ax.operation = "ABSOLUTE"
+    ax.location = (-1120, -40)
+    nt.links.new(sep.outputs["X"], ax.inputs[0])
+
+    arm_mask = nt.nodes.new("ShaderNodeMapRange")
+    arm_mask.inputs["From Min"].default_value = 0.16
+    arm_mask.inputs["From Max"].default_value = 0.26
+    arm_mask.inputs["To Min"].default_value = 0.0
+    arm_mask.inputs["To Max"].default_value = 0.55
+    arm_mask.location = (-880, -40)
+    nt.links.new(ax.outputs["Value"], arm_mask.inputs["Value"])
+
+    dust_mask = nt.nodes.new("ShaderNodeMath")
+    dust_mask.operation = "MAXIMUM"
+    dust_mask.location = (-440, 200)
+    nt.links.new(dust_z.outputs["Result"], dust_mask.inputs[0])
+    nt.links.new(arm_mask.outputs["Result"], dust_mask.inputs[1])
+
+    sr = nt.nodes.new("ShaderNodeValToRGB")
+    sr.location = (-220, 200)
+    sr.color_ramp.elements[0].position = 0.35
+    sr.color_ramp.elements[0].color = (0.0, 0.0, 0.0, 1.0)
+    sr.color_ramp.elements[1].position = 0.95
+    sr.color_ramp.elements[1].color = (soot_amt, soot_amt, soot_amt, 1.0)
+    nt.links.new(dust_mask.outputs["Value"], sr.inputs["Fac"])
+
+    mix = _mix_rgba(nt, "MIX", 0.5, (60, 420))
     nt.links.new(sr.outputs["Color"], mix.inputs["Factor"])
     nt.links.new(base_out, mix.inputs[6])
-    mix.inputs[7].default_value = (0.16, 0.12, 0.095, 1.0)
+    mix.inputs[7].default_value = (0.145, 0.105, 0.078, 1.0)
     nt.links.new(mix.outputs[2], bsdf.inputs["Base Color"])
 
     mr_rgh = nt.nodes.new("ShaderNodeMapRange")
-    mr_rgh.inputs["To Min"].default_value = 0.44
-    mr_rgh.inputs["To Max"].default_value = 0.62
-    mr_rgh.location = (60, 40)
+    mr_rgh.inputs["To Min"].default_value = 0.40
+    mr_rgh.inputs["To Max"].default_value = 0.66
+    mr_rgh.location = (60, 260)
     nt.links.new(sr.outputs["Color"], mr_rgh.inputs["Value"])
     nt.links.new(mr_rgh.outputs["Result"], bsdf.inputs["Roughness"])
 
-    _set_bsdf_input(bsdf, "Subsurface Weight", 0.36)
+    _set_bsdf_input(bsdf, "Subsurface Weight", 0.24)
     _set_bsdf_input(bsdf, "Subsurface Radius", (1.0, 0.38, 0.22))
-    _set_bsdf_input(bsdf, "Subsurface Scale", 0.014)
-    _set_bsdf_input(bsdf, ("Sheen Weight", "Sheen"), 0.08)
+    _set_bsdf_input(bsdf, "Subsurface Scale", 0.012)
+    _set_bsdf_input(bsdf, ("Sheen Weight", "Sheen"), 0.06)
     _set_bsdf_input(bsdf, "Sheen Roughness", 0.65)
+    _set_bsdf_input(bsdf, "Specular IOR Level", 0.32)
     try:
         bsdf.subsurface_method = "RANDOM_WALK"
     except Exception:
         pass
 
+    # ---- micro relief: pores + fine creases, visible at 600 px preview ----
     pore = nt.nodes.new("ShaderNodeTexVoronoi")
-    pore.inputs["Scale"].default_value = 260.0
-    pore.location = (-560, -240)
+    pore.feature = "DISTANCE_TO_EDGE"
+    pore.inputs["Scale"].default_value = 120.0
+    pore.location = (-660, -260)
     nt.links.new(tc.outputs["Object"], pore.inputs["Vector"])
 
+    crease = nt.nodes.new("ShaderNodeTexNoise")
+    crease.inputs["Scale"].default_value = 32.0
+    crease.inputs["Detail"].default_value = 6.0
+    crease.location = (-660, -460)
+    nt.links.new(tc.outputs["Object"], crease.inputs["Vector"])
+
+    relief = _mix_rgba(nt, "MIX", 0.45, (-380, -320))
+    nt.links.new(pore.outputs["Distance"], relief.inputs[6])
+    nt.links.new(crease.outputs["Fac"], relief.inputs[7])
+
     bump = nt.nodes.new("ShaderNodeBump")
-    bump.inputs["Strength"].default_value = 0.04
-    bump.inputs["Distance"].default_value = 0.003
-    bump.location = (120, -220)
-    nt.links.new(pore.outputs["Distance"], bump.inputs["Height"])
+    bump.inputs["Strength"].default_value = 0.16
+    bump.inputs["Distance"].default_value = 0.004
+    bump.location = (140, -300)
+    nt.links.new(relief.outputs[2], bump.inputs["Height"])
     nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
     return mat
 
@@ -1640,16 +1944,16 @@ def create_all_materials() -> dict:
         "child_wool_slate": make_child_wool_material("Mat_ChildWool_Slate", "#28323E", 0.91),
         "child_wool_olive": make_child_wool_material("Mat_ChildWool_Olive", "#373A28", 0.93),
         "child_wool_ochre": make_child_wool_material("Mat_ChildWool_Ochre", "#64482A", 0.89),
-        "child_shirt_grime": make_child_wool_material("Mat_ChildShirt_Grime", "#7A6A56", 0.92),
+        "child_shirt_grime": make_child_wool_material("Mat_ChildShirt_Grime", "#6E5C45", 0.92),
         "child_boots": make_worn_leather_material("Mat_ChildBoots", "#2E2017", "Leather026"),
         "child_belt": make_worn_leather_material("Mat_ChildBelt", "#22160F", "Leather030"),
         "child_eyes": make_realistic_eye_material("Mat_ChildEyes"),
         "blood_stain": make_blood_material("Mat_BloodStain", "#580303"),
         "ivory_teeth": make_tophat_silk_material("Mat_BaronTeeth", "#A89B82", roughness=0.35),
-        "child_skin_a": make_grimy_skin_material("Mat_ChildSkinA", "#D4A37F", 0.08, use_mpfb_uv=True),
-        "child_skin_b": make_grimy_skin_material("Mat_ChildSkinB", "#C28E6B", 0.10, use_mpfb_uv=True),
-        "child_skin_c": make_grimy_skin_material("Mat_ChildSkinC", "#9E7052", 0.10, use_mpfb_uv=True),
-        "child_skin_d": make_grimy_skin_material("Mat_ChildSkinD", "#E0B693", 0.08, use_mpfb_uv=True),
+        "child_skin_a": make_grimy_skin_material("Mat_ChildSkinA", "#C99A78", 0.20, use_mpfb_uv=True),
+        "child_skin_b": make_grimy_skin_material("Mat_ChildSkinB", "#B5825F", 0.24, use_mpfb_uv=True),
+        "child_skin_c": make_grimy_skin_material("Mat_ChildSkinC", "#8F6247", 0.26, use_mpfb_uv=True),
+        "child_skin_d": make_grimy_skin_material("Mat_ChildSkinD", "#D6A98A", 0.18, use_mpfb_uv=True),
         "capitalist_skin": make_capitalist_iron_skin_material(),
         "hair_dark": make_hair_material("Mat_HairDark", "#1F1610"),
         "hair_brown": make_hair_material("Mat_HairBrown", "#3B2819"),
