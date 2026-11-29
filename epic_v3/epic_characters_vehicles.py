@@ -229,13 +229,13 @@ def _build_capitalist_overcoat(root, mats, col):
     )
     lapel_r.parent = root
 
-    # Dynamic striding/chasing legs & massive Victorian boots (left leg pushing off behind, right leg lunging forward!)
+    # Dynamic striding/chasing earth-caked legs & massive muddy industrial boots
     leg_l = _create_swept_tube(
         "Capitalist_Leg_L",
         [(-0.26, 0.14, 1.48), (-0.54, 0.28, 0.76), (-0.78, 0.38, 0.08)],
         [0.34, 0.27, 0.23],
         sides=16,
-        mat=mats["capitalist_wool"],
+        mat=mats["capitalist_dirt"],
         col=col,
     )
     leg_l.parent = root
@@ -244,7 +244,7 @@ def _build_capitalist_overcoat(root, mats, col):
         [(0.32, -0.14, 1.45), (0.68, -0.30, 0.74), (0.94, -0.44, 0.08)],
         [0.35, 0.28, 0.23],
         sides=16,
-        mat=mats["capitalist_wool"],
+        mat=mats["capitalist_dirt"],
         col=col,
     )
     leg_r.parent = root
@@ -347,13 +347,12 @@ def _build_capitalist_composite_layers(root, mats, col, rings_spec, hat_root, lo
     """
     rng = random.Random(191209)
 
-    # --- 1. RIVETED STEEL PLATES & BOLTS ---
+    # --- 1. COHERENT RIVETED STEEL BREASTPLATE CUIRASS & CURVED PAULDRONS (zero protruding blocks!) ---
     bm_st = bmesh.new()
-    # Curved boiler-iron breastplate & overlapping belly armor bands on front (+X / -Y)
+    # Sleek upper riveted boiler-steel breastplate hugging the chest cleanly
     band_defs = [
-        (3.48, 0.56, -0.14, 1.18, 0.68, -1.65, 0.25, 0.42),
-        (2.96, 0.38, -0.10, 1.07, 0.74, -1.75, 0.20, 0.46),
-        (2.42, 0.20, -0.05, 0.90, 0.70, -1.80, 0.15, 0.48),
+        (3.42, 0.54, -0.14, 1.15, 0.65, -1.55, 0.15, 0.38),
+        (2.96, 0.38, -0.10, 1.04, 0.71, -1.65, 0.10, 0.40),
     ]
     for (bz, bcx, bcy, brx, bry, a0, a1, bh) in band_defs:
         na = 14
@@ -362,40 +361,30 @@ def _build_capitalist_composite_layers(root, mats, col, rings_spec, hat_root, lo
             a = a0 + (a1 - a0) * (ia / na)
             ca, sa = math.cos(a), math.sin(a)
             bot_v.append(bm_st.verts.new((bcx + ca * brx, bcy + sa * bry, bz - bh * 0.5)))
-            top_v.append(bm_st.verts.new((bcx + ca * (brx + 0.03), bcy + sa * (bry + 0.03), bz + bh * 0.5)))
+            top_v.append(bm_st.verts.new((bcx + ca * (brx + 0.025), bcy + sa * (bry + 0.025), bz + bh * 0.5)))
         b_faces = []
         for ia in range(na):
             b_faces.append(bm_st.faces.new((bot_v[ia], bot_v[ia + 1], top_v[ia + 1], top_v[ia])))
-        bmesh.ops.solidify(bm_st, geom=b_faces, thickness=0.055)
+        bmesh.ops.solidify(bm_st, geom=b_faces, thickness=0.045)
 
-    # Angular Layered Shoulder Pauldrons (left & right forged steel shoulder guards)
-    for px, py, pz, ry in ((0.88, -0.58, 3.60, 0.32), (0.36, 0.26, 3.55, -0.25)):
+    # Flush curved shoulder caps hugging upper coat contour
+    for px, py, pz, ry in ((0.76, -0.48, 3.56, 0.28), (0.34, 0.22, 3.52, -0.22)):
         ret = bmesh.ops.create_icosphere(bm_st, subdivisions=2, radius=1.0)
         for v in ret["verts"]:
-            vx = v.co.x * 0.46
-            vy = v.co.y * 0.42
-            vz = max(-0.08, v.co.z) * 0.36
+            vx = v.co.x * 0.34
+            vy = v.co.y * 0.32
+            vz = max(-0.04, v.co.z) * 0.26
             ca, sa = math.cos(ry), math.sin(ry)
             v.co = Vector((px + vx * ca - vz * sa, py + vy, pz + vx * sa + vz * ca))
 
-    # Riveted steel lower jawplate framing mouth & collar
-    ret_jaw = bmesh.ops.create_cube(bm_st, size=1.0)
-    for v in ret_jaw["verts"]:
-        vx = v.co.x * 0.28 + 0.80
-        vy = v.co.y * 0.22 - 0.38
-        vz = v.co.z * 0.14 + 3.92
-        v.co = Vector((vx, vy, vz))
-
-    # Steel rivets protruding cleanly along chest seams, pauldrons, collar & forearms
+    # Steel rivets along chest plate seams & forearm cuff
     rivet_locs = [
-        (0.84, -0.64, 3.64), (0.98, -0.56, 3.60), (1.08, -0.44, 3.54),
-        (0.76, -0.74, 3.14), (0.92, -0.66, 3.12), (1.06, -0.50, 3.08),
-        (0.68, -0.76, 2.60), (0.84, -0.68, 2.58), (0.98, -0.52, 2.56),
-        (0.50, -0.32, 3.84), (0.64, -0.44, 3.88), (0.88, -0.50, 3.82),
-        (0.28, 0.34, 3.74), (0.44, 0.40, 3.76), (0.60, 0.30, 3.72),
-    ] + [tuple((wrist_r + reach_vec * (0.04 * i) + Vector((0.0, -0.17, 0.06 * math.sin(i * 1.4))))) for i in range(4)]
+        (0.84, -0.62, 3.58), (0.98, -0.54, 3.54), (1.08, -0.42, 3.48),
+        (0.76, -0.72, 3.12), (0.92, -0.64, 3.10), (1.04, -0.48, 3.06),
+        (0.50, -0.32, 3.80), (0.64, -0.44, 3.82), (0.86, -0.48, 3.78),
+    ] + [tuple((wrist_r + reach_vec * (0.04 * i) + Vector((0.0, -0.17, 0.05 * math.sin(i * 1.4))))) for i in range(4)]
     for rx, ry, rz in rivet_locs:
-        ret_r = bmesh.ops.create_icosphere(bm_st, subdivisions=1, radius=0.036)
+        ret_r = bmesh.ops.create_icosphere(bm_st, subdivisions=1, radius=0.032)
         for v in ret_r["verts"]:
             v.co += Vector((rx, ry, rz))
 
@@ -408,19 +397,17 @@ def _build_capitalist_composite_layers(root, mats, col, rings_spec, hat_root, lo
     st_obj.data.materials.append(mats["capitalist_steel"])
     link_obj(st_obj, col)
 
-    # --- 2. JAGGED GLOSSY ANTHRACITE COAL CHUNKS ---
+    # --- 2. COHESIVE BURNING ANTHRACITE COAL CORE (hunched collar/back & furnace chest hearth) ---
     bm_c = bmesh.new()
     coal_clusters = [
-        # Hunched upper back / spine & silhouette shoulder coal ridge
-        ((-0.42, 0.12), (-0.18, 0.46), (2.70, 3.92), 24, (0.20, 0.36)),
-        # Lit front/left shoulder & collar burning coal pile
-        ((0.18, 0.84), (-0.64, 0.12), (3.35, 3.96), 16, (0.14, 0.25)),
-        # Open furnace chest seams (glowing ember cracks!)
-        ((0.68, 0.94), (-0.72, -0.48), (2.65, 3.45), 14, (0.11, 0.19)),
-        # Camera-facing hip, thigh & coattail coal boulders
-        ((-0.65, 0.55), (-0.68, 0.35), (0.85, 2.35), 24, (0.16, 0.30)),
-        # Coal heaped around top-hat brim/crown edge
-        ((0.46, 0.92), (-0.42, 0.08), (4.55, 4.90), 12, (0.10, 0.18)),
+        # Hunched upper spine & back shoulder furnace hump
+        ((-0.34, 0.16), (-0.10, 0.42), (2.95, 3.88), 22, (0.18, 0.30)),
+        # Glowing furnace hearth packed into open chest between riveted steel plates
+        ((0.74, 0.96), (-0.64, -0.42), (2.75, 3.48), 16, (0.10, 0.17)),
+        # Right/left collar cleft coal embers framing iron jaw
+        ((0.46, 0.88), (-0.54, 0.05), (3.62, 3.96), 14, (0.11, 0.18)),
+        # Lower waist/belt coal seam
+        ((-0.25, 0.45), (-0.55, 0.25), (1.75, 2.35), 14, (0.14, 0.22)),
     ]
     for (xr, yr, zr, count, sr) in coal_clusters:
         for _ in range(count):
@@ -477,31 +464,31 @@ def _build_capitalist_composite_layers(root, mats, col, rings_spec, hat_root, lo
                 for lp, uvc in zip(f.loops, (u00, u10, u11, u01)):
                     lp[uv_m].uv = uvc
 
-    # Burst of dollar bills stuffed into open chest pocket & waist sash (tucked flush, never sticking out stiffly!)
-    for bi in range(11):
-        bx = 0.64 + rng.uniform(-0.10, 0.16)
-        by = -0.68 + rng.uniform(-0.10, 0.08)
-        bz = 2.40 + rng.uniform(-0.20, 0.85)
-        _add_bill((bx, by, bz), (rng.uniform(1.15, 1.75), rng.uniform(-0.35, 0.35), rng.uniform(-0.55, 0.25)), bw=0.38, bh=0.18, curl=0.07)
+    # Curled $100 bills tucked snugly around hatband & wrist cuff (no wide sideways flaps!)
+    for bi in range(6):
+        bx = 0.62 + rng.uniform(-0.08, 0.10)
+        by = -0.68 + rng.uniform(-0.06, 0.06)
+        bz = 2.25 + rng.uniform(-0.15, 0.55)
+        _add_bill((bx, by, bz), (1.35, rng.uniform(-0.2, 0.2), rng.uniform(-0.35, 0.15)), bw=0.32, bh=0.16, curl=0.05)
 
-    # Bills stuffed into top-hat band poking boldly out left/right/front!
+    # Bills stuffed snugly inside top-hat band
     for hi in range(9):
         ang = -2.2 + hi * 0.52
-        hx = 0.72 + math.cos(ang) * 0.46
-        hy = -0.22 + math.sin(ang) * 0.46
-        hz = 4.66 + rng.uniform(-0.04, 0.10)
-        _add_bill((hx, hy, hz), (rng.uniform(0.9, 1.5), rng.uniform(-0.5, 0.5), ang - 1.57), bw=0.38, bh=0.19)
+        hx = 0.72 + math.cos(ang) * 0.44
+        hy = -0.22 + math.sin(ang) * 0.44
+        hz = 4.65 + rng.uniform(-0.03, 0.08)
+        _add_bill((hx, hy, hz), (rng.uniform(0.95, 1.45), rng.uniform(-0.35, 0.35), ang - 1.57), bw=0.34, bh=0.17)
 
-    # Fluttering bills plastered & peeling backwards across lunging coat cape, shoulders & wrist!
-    for ci in range(18):
-        u = ci / 17.0
-        cx = -0.05 - u * 1.75 + rng.uniform(-0.18, 0.18)
-        cy = 0.08 + rng.uniform(-0.55, 0.65)
-        cz = 3.25 - u * 1.45 + rng.uniform(-0.22, 0.28)
-        _add_bill((cx, cy, cz), (rng.uniform(0.8, 2.2), rng.uniform(-0.6, 0.6), rng.uniform(-0.6, 0.8)), bw=0.46, bh=0.23, curl=0.08)
-    for wi in range(5):
-        wp = wrist_r - reach_vec * (0.14 * wi) + Vector((rng.uniform(-0.1, 0.1), -0.18, rng.uniform(-0.16, 0.16)))
-        _add_bill(wp, (rng.uniform(0.9, 2.0), rng.uniform(-0.7, 0.7), rng.uniform(-0.5, 0.5)), bw=0.36, bh=0.18)
+    # Subtle trailing bills flowing directly with rear coat hem (hugging the coat curve!)
+    for ci in range(8):
+        u = ci / 7.0
+        cx = -0.15 - u * 0.85 + rng.uniform(-0.10, 0.10)
+        cy = 0.16 + rng.uniform(-0.25, 0.30)
+        cz = 2.85 - u * 1.10 + rng.uniform(-0.12, 0.14)
+        _add_bill((cx, cy, cz), (rng.uniform(1.1, 1.6), rng.uniform(-0.3, 0.3), rng.uniform(-0.4, 0.4)), bw=0.34, bh=0.17, curl=0.05)
+    for wi in range(4):
+        wp = wrist_r - reach_vec * (0.14 * wi) + Vector((rng.uniform(-0.08, 0.08), -0.17, rng.uniform(-0.12, 0.12)))
+        _add_bill(wp, (rng.uniform(1.0, 1.7), rng.uniform(-0.4, 0.4), rng.uniform(-0.4, 0.4)), bw=0.30, bh=0.15)
 
     bmesh.ops.solidify(bm_m, geom=bm_m.faces[:], thickness=0.008)
     bmesh.ops.recalc_face_normals(bm_m, faces=bm_m.faces)
@@ -1304,16 +1291,20 @@ VECTOR_POSES = {
         "lowerleg01.R": (0.65, 0.15, -0.74),
     },
     "impaled_slump": {
-        "neck02": (0.32, -0.35, -0.86),
-        "head": (0.24, -0.42, -0.86),
-        "upperarm01.L": (-0.15, -0.20, -0.96),
-        "lowerarm01.L": (-0.05, -0.15, -0.98),
-        "upperarm01.R": (0.20, -0.15, -0.96),
-        "lowerarm01.R": (0.10, -0.20, -0.97),
-        "upperleg01.L": (-0.26, -0.05, -0.96),
-        "lowerleg01.L": (-0.14, 0.10, -0.98),
-        "upperleg01.R": (-0.12, -0.10, -0.98),
-        "lowerleg01.R": (-0.22, 0.08, -0.97),
+        # Upright-tilted 3/4 tragic hanging pose facing camera-right: head droops onto chest,
+        # BOTH arms & BOTH legs dangle helplessly straight down under gravity!
+        "spine02": (0.20, -0.10, 0.96),
+        "spine01": (0.12, -0.12, 0.98),
+        "neck02": (0.26, -0.30, -0.45),
+        "head": (0.24, -0.35, -0.62),
+        "upperarm01.L": (0.20, -0.08, -0.97),
+        "lowerarm01.L": (0.08, -0.14, -0.98),
+        "upperarm01.R": (-0.18, -0.08, -0.98),
+        "lowerarm01.R": (-0.06, -0.14, -0.98),
+        "upperleg01.L": (0.06, 0.12, -0.99),
+        "lowerleg01.L": (-0.04, 0.28, -0.95),
+        "upperleg01.R": (-0.08, 0.08, -0.99),
+        "lowerleg01.R": (0.02, 0.24, -0.97),
     },
 }
 
@@ -1734,42 +1725,45 @@ def build_all_child_workers(col_children, mats, sky_rider_anchors):
         spawn_child(nm, loc, rot, "tumble_fall", sc, age, gen, has_cap=cap, coat_whip=1.0, idx=c_idx, finger_mode="splay")
         c_idx += 1
 
-    # GROUP 5C: MOUNTAIN OF FALLEN DEAD CHILDREN BODIES IN THE PIT (16 tangled bodies piled cleanly ON TOP of Abyss_BodyHeapMound!)
+    # GROUP 5C: MASSIVE FOREGROUND MOUNTAIN OF DEAD CHILDREN (34 tangled richly dressed/bloodied bodies in foreground pit!)
     rng_pit = random.Random(191255)
     def _heap_surface_z(hx, hy):
-        hu = (hx - 1.65) / 2.55
-        hw = (hy - 5.10) / 2.15
-        return -1.25 + math.exp(-(hu * hu * 1.3 + hw * hw * 1.5)) * 2.55 + 0.16 * math.sin(hx * 3.1 + hy * 2.7)
+        hu = (hx - 1.45) / 2.35
+        hw = (hy + 1.10) / 2.05
+        return -0.35 + math.exp(-(hu * hu * 1.05 + hw * hw * 1.15)) * 2.50 + 0.12 * math.sin(hx * 3.1 + hy * 2.7)
 
-    # (x, y, height_above_mound_surface, rot_deg, scale)
-    pit_corpse_specs = [
-        # Base tier sprawled along rubble mound surface
-        ((-0.05, 4.35, 0.14), (82, 18, 46), 1.06),
-        ((0.75, 4.45, 0.16), (-84, -22, 118), 1.08),
-        ((1.55, 4.30, 0.16), (88, -14, -36), 1.04),
-        ((2.35, 4.55, 0.16), (78, 28, -94), 1.06),
-        ((3.15, 4.95, 0.14), (-80, 16, 62), 1.02),
-        # Middle tier stacked crosswise over lower bodies
-        ((0.45, 4.95, 0.34), (94, -28, 142), 1.06),
-        ((1.25, 5.10, 0.36), (-76, 32, -52), 1.08),
-        ((2.05, 4.95, 0.34), (85, 14, 18), 1.05),
-        ((2.80, 5.35, 0.32), (-88, -18, 164), 1.03),
-        ((0.95, 4.70, 0.30), (98, 20, -72), 1.05),
-        # Crown tier draped lifelessly across the peak of the corpse heap
-        ((1.05, 5.35, 0.54), (72, -34, 84), 1.08),
-        ((1.70, 5.25, 0.58), (-92, 22, -124), 1.10),
-        ((2.35, 5.55, 0.52), (84, 26, -18), 1.06),
-        ((1.45, 5.75, 0.50), (102, -14, 52), 1.04),
-        ((2.05, 5.85, 0.48), (-78, -28, 136), 1.02),
-        ((1.65, 4.90, 0.56), (86, -16, 108), 1.06),
-    ]
-    for ci, ((px, py, dz_above), rot, sc) in enumerate(pit_corpse_specs):
+    # Generate 34 overlapping bodies in 3 dense tiers directly across foreground heap (v=0.18..0.34, above scrim!)
+    pit_corpse_specs = []
+    # Tier 1 (14 base-layer sprawled bodies around outer perimeter)
+    for ti in range(14):
+        ang = -2.2 + ti * (4.4 / 13.0)
+        rad = rng_pit.uniform(1.05, 1.62)
+        px = 1.45 + math.cos(ang) * rad * 1.10
+        py = -1.10 + math.sin(ang) * rad * 0.90
+        rot = (rng_pit.choice([-86, 86]) + rng_pit.uniform(-14, 14), rng_pit.uniform(-24, 24), rng_pit.uniform(-160, 160))
+        pit_corpse_specs.append((px, py, 0.14, rot, rng_pit.uniform(0.98, 1.08), "fallen_abyss"))
+    # Tier 2 (12 middle tangled cross-stacked bodies)
+    for ti in range(12):
+        ang = rng_pit.uniform(-3.14, 3.14)
+        rad = rng_pit.uniform(0.48, 1.02)
+        px = 1.45 + math.cos(ang) * rad * 1.10
+        py = -1.10 + math.sin(ang) * rad * 0.90
+        rot = (rng_pit.choice([-78, 82]) + rng_pit.uniform(-16, 16), rng_pit.uniform(-28, 28), rng_pit.uniform(-170, 170))
+        pit_corpse_specs.append((px, py, 0.34, rot, rng_pit.uniform(1.00, 1.10), "tumble_fall" if ti % 3 == 0 else "fallen_abyss"))
+    # Tier 3 (8 upper crown-tier bodies draped across top of mountain)
+    for ti in range(8):
+        px = 1.45 + rng_pit.uniform(-0.68, 0.68)
+        py = -1.10 + rng_pit.uniform(-0.58, 0.58)
+        rot = (rng_pit.choice([-88, 76]) + rng_pit.uniform(-12, 12), rng_pit.uniform(-30, 30), rng_pit.uniform(-170, 170))
+        pit_corpse_specs.append((px, py, 0.54, rot, rng_pit.uniform(1.02, 1.12), "fallen_abyss"))
+
+    for ci, (px, py, dz_above, rot, sc, p_key) in enumerate(pit_corpse_specs):
         loc = (px, py, _heap_surface_z(px, py) + dz_above)
         c_rig, c_mesh = spawn_child(
             f"Child_PitCorpse_{ci + 1:02d}",
             loc,
             rot,
-            "fallen_abyss",
+            p_key,
             scale=sc,
             age_val=0.14 + 0.01 * (ci % 4),
             gender_val=0.85 if ci % 2 == 0 else 0.15,
@@ -1789,12 +1783,13 @@ def build_all_child_workers(col_children, mats, sky_rider_anchors):
         c_idx += 1
 
     # GROUP 5D: FOREGROUND SHOCK BEAT — Lifeless Child Impaled Cleanly Through Chest on Sleek Steel Spear!
+    # Facing 3/4 front-right toward camera (-Y rotated -40° Z, slightly leaning back) so chest, head, arms & legs read clearly!
     imp_rig, imp_mesh = spawn_child(
         "Child_FG_ImpaledSilhouette",
         FG_SPIKE_TIP,
-        rot_deg=(64.0, -34.0, 146.0),
+        rot_deg=(-18.0, 22.0, -40.0),
         pose_key="impaled_slump",
-        scale=0.98,
+        scale=1.02,
         age_val=0.15,
         gender_val=0.85,
         has_cap=False,
@@ -1804,7 +1799,7 @@ def build_all_child_workers(col_children, mats, sky_rider_anchors):
     )
     bpy.context.view_layer.update()
     spike_dir = (FG_SPIKE_TIP - FG_SPIKE_BASE).normalized()
-    chest_target = FG_SPIKE_TIP - spike_dir * 0.42  # 42cm sleek steel lance blade punches visibly OUT the back!
+    chest_target = FG_SPIKE_TIP - spike_dir * 0.56  # 56cm sleek steel lance blade punches visibly OUT the back!
     if imp_rig.type == "ARMATURE" and "spine02" in imp_rig.pose.bones:
         chest_now = imp_rig.matrix_world @ imp_rig.pose.bones["spine02"].center
         imp_rig.location += (chest_target - chest_now)

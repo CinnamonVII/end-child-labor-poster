@@ -491,28 +491,28 @@ def build_world_and_lights(col_lights, mats, cap_info):
         spot_blend=0.50,
         shadow_soft_size=0.12,
     )
-    # Warm smoky ember backlight + muted ash top fill on 16-body corpse heap (NO harsh baby-blue wash!)
+    # Warm smoky ember backlight + rich chiaroscuro fill on Foreground 34-body Dead Children Mountain!
     add_light(
         "Light_AbyssBodyHeapRim",
         "AREA",
-        loc=(2.60, 7.60, 2.90),
-        target=(1.65, 5.10, 1.05),
-        energy=680.0,
-        color_hex="#D4682E",
+        loc=(2.70, 2.20, 3.60),
+        target=(1.45, -1.10, 1.35),
+        energy=1250.0,
+        color_hex="#E07838",
         shape="RECTANGLE",
-        size=4.5,
-        size_y=2.2,
+        size=4.8,
+        size_y=2.4,
     )
     add_light(
         "Light_AbyssBodyHeapAshFill",
         "AREA",
-        loc=(1.20, 1.80, 3.10),
-        target=(1.65, 5.10, 0.90),
-        energy=290.0,
-        color_hex="#687380",
+        loc=(0.20, -6.20, 3.60),
+        target=(1.45, -1.10, 1.35),
+        energy=560.0,
+        color_hex="#7A8EA4",
         shape="RECTANGLE",
-        size=4.6,
-        size_y=2.0,
+        size=5.0,
+        size_y=2.2,
     )
     add_light(
         "Light_CliffColdEdge",

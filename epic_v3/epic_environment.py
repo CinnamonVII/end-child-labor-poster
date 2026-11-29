@@ -547,69 +547,57 @@ def build_abyss_and_ruins(col_abyss, mats):
         b_meshes.extend(added)
     darken_imported_cliff_materials(b_meshes, soot_strength=0.18, extra_rock="Concrete031")
 
-    # 3B. Raised Ash & Rubble Heap Mound in lower-center/right chasm supporting the Mountain of Dead Children (v=0.20..0.31)
+    # 3B. Massive Foreground Ash & Rubble Heap Mound in lower-center/right foreground supporting 34-body Dead Children Mountain!
     bm_heap = bmesh.new()
-    bmesh.ops.create_grid(bm_heap, x_segments=32, y_segments=24, size=1.0)
+    bmesh.ops.create_grid(bm_heap, x_segments=36, y_segments=28, size=1.0)
+    uv_heap = bm_heap.loops.layers.uv.new("UVMap")
     for v in bm_heap.verts:
         u = v.co.x  # -1..1
         w = v.co.y  # -1..1
-        x = 1.65 + u * 2.55
-        y = 5.10 + w * 2.15
-        dome = math.exp(-(u * u * 1.3 + w * w * 1.5)) * 2.55
-        jag = 0.16 * math.sin(x * 3.1 + y * 2.7) + rng.uniform(-0.07, 0.07)
-        z = -1.25 + dome + jag
+        x = 1.45 + u * 2.35
+        y = -1.10 + w * 2.05
+        dome = math.exp(-(u * u * 1.05 + w * w * 1.15)) * 2.50
+        jag = 0.12 * math.sin(x * 3.1 + y * 2.7) + rng.uniform(-0.05, 0.05)
+        z = -0.35 + dome + jag
         v.co = Vector((x, y, z))
+    for f in bm_heap.faces:
+        for lp in f.loops:
+            lp[uv_heap].uv = ((lp.vert.co.x + 18.0) / 36.0, (lp.vert.co.y + 14.5) / 32.0)
     bmesh.ops.recalc_face_normals(bm_heap, faces=bm_heap.faces)
     heap_mesh = bpy.data.meshes.new("Abyss_BodyHeapMound_Mesh")
     bm_heap.to_mesh(heap_mesh)
     bm_heap.free()
     heap_obj = bpy.data.objects.new("Abyss_BodyHeapMound", heap_mesh)
-    heap_obj.data.materials.append(mats["soot_cliff_main"])
+    heap_obj.data.materials.append(mats["abyss_floor"])
     set_smooth(heap_obj, True)
     link_obj(heap_obj, col_abyss)
 
-    # 4. 16 Procedural Twisted Steel I-Beams jutting from abyss wreckage
+    # 4. Flattened Low Wreckage Steel I-Beams tucked into background/floor (NO bright vertical bars blocking corpse mountain!)
     beam_specs = [
-        ((1.8, -2.2, -1.1), 4.6, (18, -32, 28), 16, 22),
-        ((-0.6, -2.5, -1.2), 3.8, (-24, 42, -35), -20, 18),
-        ((3.2, -0.5, -0.9), 5.2, (28, -48, 62), 22, -25),
-        ((0.8, 1.5, -1.0), 4.8, (-15, -38, 14), -14, 30),
-        ((-2.2, -1.2, -1.1), 4.2, (35, 28, -50), 18, -15),
-        ((2.5, 3.8, -0.7), 5.8, (-22, -52, 40), 25, 20),
-        ((-1.5, 3.2, -0.8), 5.0, (20, 44, -22), -18, 28),
-        ((4.4, 2.2, -0.6), 5.5, (-30, -35, 75), 15, -22),
-        ((0.2, -4.4, -1.15), 3.4, (22, -28, 12), 14, 16),
-        ((2.9, -4.2, -1.05), 3.9, (-18, 36, -42), -16, 20),
-        ((-2.8, -4.8, -1.00), 3.6, (28, 32, 55), 18, -18),
-        ((1.1, 5.4, -0.4), 6.2, (-25, -45, 25), 24, 32),
-        ((-0.4, 6.2, -0.2), 6.0, (18, 50, -18), -22, 26),
-        ((3.6, 6.5, 0.1), 6.4, (-16, -55, 48), 20, -24),
-        ((1.9, -5.8, -0.95), 3.2, (16, -42, 32), 12, 14),
-        ((-1.9, -6.2, -0.85), 3.5, (-22, 38, -28), -15, 20),
-        # denser collapsed-factory wreckage so the pit reads as a real industrial abyss
-        ((3.9, -3.1, -1.10), 4.6, (-24, 41, -55), 26, -19),
-        ((-3.3, -2.4, -1.02), 4.1, (31, -33, 47), -21, 24),
-        ((0.9, -6.8, -1.18), 3.8, (18, 52, -31), 17, -14),
-        ((4.7, -1.2, -0.72), 5.1, (-28, -47, 66), 23, 18),
-        ((-4.5, 0.4, -0.68), 4.9, (22, 36, -58), -17, -26),
-        ((2.2, 7.4, 0.22), 6.0, (-19, -51, 33), 21, 27),
-        ((-1.2, 7.9, 0.10), 5.7, (26, 44, -25), -24, 21),
-        ((5.3, 4.6, -0.35), 5.4, (-33, -39, 71), 19, -23),
-        ((-5.1, 3.1, -0.55), 5.2, (29, 31, -44), -20, 25),
-        ((0.4, -8.2, -1.22), 3.5, (14, -46, 29), 15, 17),
+        ((-0.6, -2.5, -1.38), 3.4, (8, 78, -35), -14, 14),
+        ((-2.2, -1.2, -1.35), 3.8, (12, 74, -50), 16, -15),
+        ((0.8, 4.5, -1.05), 4.6, (16, 78, 14), -14, 22),
+        ((-1.5, 4.2, -1.00), 4.8, (14, 72, -22), -18, 24),
+        ((2.6, 5.4, -0.95), 4.8, (12, 82, 42), 18, 16),
+        ((-0.4, 6.2, -0.60), 5.2, (15, 76, -18), -18, 22),
+        ((1.9, -6.2, -1.35), 2.8, (8, -82, 32), 10, 12),
+        ((-1.9, -6.2, -1.25), 3.2, (-10, 78, -28), -12, 16),
+        ((-3.3, -2.4, -1.28), 3.6, (14, -76, 47), -16, 20),
+        ((-4.5, 0.4, -1.08), 4.4, (14, 72, -58), -15, -20),
+        ((2.2, 7.4, -0.35), 5.0, (-12, -78, 33), 18, 22),
+        ((-1.2, 7.9, -0.30), 5.2, (16, 74, -25), -20, 18),
     ]
     for i, (loc, length, rot_deg, bend, twist) in enumerate(beam_specs):
         bm_obj = _create_twisted_i_beam(
             f"Abyss_TwistedIBeam_{i:02d}",
             length=length,
-            width=0.22,
-            height=0.28,
-            flange_t=0.026,
-            web_t=0.022,
+            width=0.15,
+            height=0.19,
+            flange_t=0.020,
+            web_t=0.018,
             bend_deg=bend,
             twist_deg=twist,
-            # alternate stained/rusted variants so the wreckage reads grimy, not uniform
-            mat=mats["spike_steel"] if i % 3 == 0 else mats["rusted_steel"],
+            mat=mats["rusted_steel"],
             col=col_abyss,
         )
         bm_obj.location = loc
