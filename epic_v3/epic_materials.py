@@ -608,9 +608,9 @@ def make_capitalist_overcoat_material():
 
     patch_ramp = nt.nodes.new("ShaderNodeValToRGB")
     patch_ramp.location = (-980, 1040)
-    patch_ramp.color_ramp.elements[0].position = 0.46
+    patch_ramp.color_ramp.elements[0].position = 0.51
     patch_ramp.color_ramp.elements[0].color = (0.0, 0.0, 0.0, 1.0)
-    patch_ramp.color_ramp.elements[1].position = 0.54
+    patch_ramp.color_ramp.elements[1].position = 0.59
     patch_ramp.color_ramp.elements[1].color = (1.0, 1.0, 1.0, 1.0)
 
     # Ragged torn edges: high-frequency noise perturbs the island threshold.
@@ -688,7 +688,7 @@ def make_capitalist_overcoat_material():
     back_fac = nt.nodes.new("ShaderNodeMapRange")
     back_fac.inputs["From Min"].default_value = -0.15
     back_fac.inputs["From Max"].default_value = 0.55
-    back_fac.inputs["To Min"].default_value = 0.35
+    back_fac.inputs["To Min"].default_value = 0.58
     back_fac.inputs["To Max"].default_value = 1.0
     back_fac.location = (-1200, 200)
     nt.links.new(sep.outputs["Y"], back_fac.inputs["Value"])
@@ -701,7 +701,7 @@ def make_capitalist_overcoat_material():
 
     soot_mask = nt.nodes.new("ShaderNodeMath")
     soot_mask.operation = "MULTIPLY"
-    soot_mask.inputs[1].default_value = 0.55
+    soot_mask.inputs[1].default_value = 0.86
     soot_mask.location = (-540, 400)
     nt.links.new(soot_mask_a.outputs["Value"], soot_mask.inputs[0])
 
@@ -710,15 +710,20 @@ def make_capitalist_overcoat_material():
     nt.links.new(m_col.outputs["Color"], steel_mix.inputs[6])
     nt.links.new(r_col.outputs["Color"], steel_mix.inputs[7])
 
+    # Dark oxidized boiler steel — the coat must read iron/soot first, money second.
     steel_hsv = nt.nodes.new("ShaderNodeHueSaturation")
-    steel_hsv.inputs["Saturation"].default_value = 0.40
-    steel_hsv.inputs["Value"].default_value = 0.54
+    steel_hsv.inputs["Saturation"].default_value = 0.62
+    steel_hsv.inputs["Value"].default_value = 0.22
     steel_hsv.location = (-680, 560)
     nt.links.new(steel_mix.outputs[2], steel_hsv.inputs["Color"])
 
-    money_mul = _mix_rgba(nt, "MULTIPLY", 0.92, (-900, 840))
+    money_mul = _mix_rgba(nt, "MULTIPLY", 0.82, (-900, 840))
     nt.links.new(b_node.outputs["Color"], money_mul.inputs[6])
     nt.links.new(p_col.outputs["Color"], money_mul.inputs[7])
+    # Age the banknotes to dirty olive-sepia so they never glow like fresh paper.
+    money_age = _mix_rgba(nt, "MULTIPLY", 0.72, (-700, 840))
+    nt.links.new(money_mul.outputs[2], money_age.inputs[6])
+    money_age.inputs[7].default_value = (*hex_to_linear("#93824F"), 1.0)
 
     dirt_tint = _mix_rgba(nt, "MULTIPLY", 0.90, (-900, 300))
     nt.links.new(g_col.outputs["Color"], dirt_tint.inputs[6])
@@ -731,7 +736,7 @@ def make_capitalist_overcoat_material():
     col_money = _mix_rgba(nt, "MIX", 0.5, (-420, 640))
     nt.links.new(money_mask.outputs["Value"], col_money.inputs["Factor"])
     nt.links.new(steel_hsv.outputs["Color"], col_money.inputs[6])
-    nt.links.new(money_mul.outputs[2], col_money.inputs[7])
+    nt.links.new(money_age.outputs[2], col_money.inputs[7])
 
     col_dirt = _mix_rgba(nt, "MIX", 0.5, (-200, 640))
     nt.links.new(dirt_mask.outputs["Result"], col_dirt.inputs["Factor"])
@@ -1315,14 +1320,17 @@ def make_cigar_ember_material():
 def make_child_wool_material(name: str, tint_hex: str, roughness: float = 0.91):
     """Crisp 1912 period wool/linen: visible weave, soot wear, and mud caked up the lower body."""
     mat, nt, bsdf, _ = _new_mat(name)
-    tc, mp = _add_mapping(nt, (7.5, 7.5, 7.5), coord_type="Object", loc=(-1160, 0))
+    tc, mp = _add_mapping(nt, (13.0, 13.0, 13.0), coord_type="Object", loc=(-1160, 0))
     # Fabric051 is a bright tartan plaid — wrong for 1912 ragged wool.
     # The resolved herringbone wool is a neutral fine weave that takes tint naturally.
     w_pre = "polyhaven/textures/poly_wool_herringbone/poly_wool_herringbone"
     t_col = _tex(nt, f"{w_pre}_diff_8k.exr", "Linear Rec.709", mp.outputs["Vector"], (-860, 320), box_proj=True)
     t_nor = _tex(nt, f"{w_pre}_nor_gl_8k.exr", "Non-Color", mp.outputs["Vector"], (-860, -120), box_proj=True)
 
-    tint = _mix_rgba(nt, "MULTIPLY", 0.88, (-600, 320))
+    # The herringbone diffuse is dark grey (~0.2 linear). Multiplying it with an
+    # already-dark tint crushed the albedo to near-black, so white sheen won and
+    # every child read as a grey mannequin. Blend a little weave into the tint instead.
+    tint = _mix_rgba(nt, "MIX", 0.24, (-600, 320))
     nt.links.new(t_col.outputs["Color"], tint.inputs[6])
     tint.inputs[7].default_value = (*hex_to_linear(tint_hex), 1.0)
 
@@ -1333,7 +1341,7 @@ def make_child_wool_material(name: str, tint_hex: str, roughness: float = 0.91):
     gn.location = (-860, 540)
     nt.links.new(tc.outputs["Object"], gn.inputs["Vector"])
 
-    grime = _mix_rgba(nt, "MIX", 0.16, (-600, 540))
+    grime = _mix_rgba(nt, "MIX", 0.20, (-600, 540))
     nt.links.new(gn.outputs["Fac"], grime.inputs["Factor"])
     nt.links.new(tint.outputs[2], grime.inputs[6])
     grime.inputs[7].default_value = (0.075, 0.062, 0.050, 1.0)
@@ -1375,8 +1383,8 @@ def make_child_wool_material(name: str, tint_hex: str, roughness: float = 0.91):
     nt.links.new(col_dirt.outputs[2], bsdf.inputs["Base Color"])
 
     bsdf.inputs["Roughness"].default_value = roughness
-    _set_bsdf_input(bsdf, ("Sheen Weight", "Sheen"), 0.55)
-    _set_bsdf_input(bsdf, "Sheen Roughness", 0.72)
+    _set_bsdf_input(bsdf, ("Sheen Weight", "Sheen"), 0.24)
+    _set_bsdf_input(bsdf, "Sheen Roughness", 0.78)
     _set_bsdf_input(bsdf, "Specular IOR Level", 0.12)
 
     nmap = nt.nodes.new("ShaderNodeNormalMap")

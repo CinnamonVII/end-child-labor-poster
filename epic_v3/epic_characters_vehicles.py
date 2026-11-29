@@ -156,10 +156,10 @@ def _build_capitalist_overcoat(root, mats, col):
         (0.45, -0.45, 0.28, 1.06, 0.84, -0.66, 0.0),   # Wind-billowed coat hem tails sweeping left-back
         (1.05, -0.24, 0.16, 0.90, 0.72, -0.36, 0.0),
         (1.65, -0.02, 0.06, 0.74, 0.62, -0.10, 0.0),   # Cinched Victorian waist
-        (2.25, 0.16, -0.04, 0.84, 0.68, -0.04, 0.0),   # Heavy chest
-        (2.92, 0.38, -0.10, 1.04, 0.72, 0.0, 0.08),    # Forward-leaning upper torso
-        (3.52, 0.56, -0.14, 1.16, 0.66, 0.0, 0.14),    # Crisp angular tailored overcoat shoulders (not bulbous!)
-        (3.78, 0.64, -0.16, 0.88, 0.56, 0.0, 0.08),    # Heavy hunched trapezius collar slope
+        (2.25, 0.16, -0.04, 0.76, 0.62, -0.04, 0.0),   # Heavy chest
+        (2.92, 0.38, -0.10, 0.90, 0.64, 0.0, 0.10),    # Forward-leaning upper torso
+        (3.52, 0.56, -0.14, 0.96, 0.58, 0.0, 0.20),    # Crisp angular tailored overcoat shoulders (not bulbous!)
+        (3.78, 0.64, -0.16, 0.74, 0.50, 0.0, 0.12),    # Heavy hunched trapezius collar slope
         (4.12, 0.68, -0.18, 0.52, 0.46, 0.0, 0.0),     # High stiff Victorian collar enclosing jaw/neck!
     ]
     sides = 44
@@ -271,10 +271,10 @@ def _build_capitalist_overcoat(root, mats, col):
         row = []
         for iy in range(ny_c + 1):
             v = iy / ny_c - 0.5  # -0.5..+0.5 across cape width
-            x = -0.10 - u * 1.95
-            y = 0.26 + v * (0.95 + 0.85 * u) + 0.18 * u
+            x = -0.10 - u * 1.45
+            y = 0.26 + v * (0.80 + 0.62 * u) + 0.16 * u
             flutter = 0.16 * math.sin(u * 4.5 + v * 6.0) * u
-            z = 3.45 - (u ** 0.75) * 1.95 + flutter + 0.10 * (1.0 - abs(v) * 2.0)
+            z = 3.45 - (u ** 0.75) * 1.55 + flutter + 0.10 * (1.0 - abs(v) * 2.0)
             row.append(bm_cape.verts.new((x, y, z)))
         c_grid.append(row)
     for ix in range(nx_c):
@@ -351,8 +351,8 @@ def _build_capitalist_composite_layers(root, mats, col, rings_spec, hat_root, lo
     bm_st = bmesh.new()
     # Sleek upper riveted boiler-steel breastplate hugging the chest cleanly
     band_defs = [
-        (3.42, 0.54, -0.14, 1.15, 0.65, -1.55, 0.15, 0.38),
-        (2.96, 0.38, -0.10, 1.04, 0.71, -1.65, 0.10, 0.40),
+        (3.42, 0.54, -0.14, 1.10, 0.68, -1.55, 0.15, 0.50),
+        (2.96, 0.38, -0.10, 1.00, 0.74, -1.65, 0.10, 0.52),
     ]
     for (bz, bcx, bcy, brx, bry, a0, a1, bh) in band_defs:
         na = 14
@@ -401,9 +401,9 @@ def _build_capitalist_composite_layers(root, mats, col, rings_spec, hat_root, lo
     bm_c = bmesh.new()
     coal_clusters = [
         # Hunched upper spine & back shoulder furnace hump
-        ((-0.34, 0.16), (-0.10, 0.42), (2.95, 3.88), 22, (0.18, 0.30)),
+        ((-0.34, 0.16), (-0.10, 0.42), (2.95, 3.88), 36, (0.22, 0.38)),
         # Glowing furnace hearth packed into open chest between riveted steel plates
-        ((0.74, 0.96), (-0.64, -0.42), (2.75, 3.48), 16, (0.10, 0.17)),
+        ((0.74, 0.96), (-0.64, -0.42), (2.75, 3.48), 24, (0.12, 0.20)),
         # Right/left collar cleft coal embers framing iron jaw
         ((0.46, 0.88), (-0.54, 0.05), (3.62, 3.96), 14, (0.11, 0.18)),
         # Lower waist/belt coal seam
@@ -1794,10 +1794,11 @@ def build_all_child_workers(col_children, mats, sky_rider_anchors):
     heap_cx, heap_cy = 1.45, -1.10
     pit_corpse_specs = []
     ring_specs = [
-        (0.52, 4, 0.98, 1.06),
-        (0.94, 8, 1.00, 1.08),
-        (1.36, 10, 1.02, 1.10),
-        (1.80, 9, 1.00, 1.12),
+        (0.46, 6, 0.98, 1.06),
+        (0.80, 10, 1.00, 1.08),
+        (1.14, 13, 1.02, 1.10),
+        (1.48, 14, 1.00, 1.12),
+        (1.82, 12, 0.98, 1.10),
     ]
     for ri, (rad, count, smin, smax) in enumerate(ring_specs):
         for k in range(count):
@@ -1822,8 +1823,8 @@ def build_all_child_workers(col_children, mats, sky_rider_anchors):
             )
             pose = "heap_rest" if (k + ri) % 3 else "fallen_abyss"
             pit_corpse_specs.append((loc, rot, sc, pose))
-    # Three bodies slumped over the summit, breaking the ring pattern.
-    for k in range(3):
+    # Four bodies slumped over the summit, breaking the ring pattern.
+    for k in range(4):
         ang = rng_pit.uniform(0.0, 2.0 * math.pi)
         r = rng_pit.uniform(0.10, 0.28)
         cx = heap_cx + math.cos(ang) * r
@@ -1853,11 +1854,11 @@ def build_all_child_workers(col_children, mats, sky_rider_anchors):
             use_subsurf=False,
         )
         # Stain torso/limbs on several corpses with dried blood for stark realism
-        if ci % 3 == 0 and c_mesh and c_mesh.data.polygons:
+        if ci % 2 == 0 and c_mesh and c_mesh.data.polygons:
             bs_i = len(c_mesh.data.materials)
             c_mesh.data.materials.append(mats["blood_stain"])
             for p in c_mesh.data.polygons:
-                if (p.center - Vector((rng_pit.uniform(-0.08, 0.08), 0.0, rng_pit.uniform(0.55, 0.95)))).length < 0.16:
+                if (p.center - Vector((rng_pit.uniform(-0.10, 0.10), 0.0, rng_pit.uniform(0.45, 1.00)))).length < 0.22:
                     p.material_index = bs_i
         c_idx += 1
 
