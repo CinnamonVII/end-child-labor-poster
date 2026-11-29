@@ -445,22 +445,36 @@ def build_world_and_lights(col_lights, mats, cap_info):
         "Light_CapitalistCompositeKey",
         "SPOT",
         loc=cap_info["root"].location + Vector((-2.6, -4.4, 3.6)),
-        target=cap_info["root"].location + Vector((0.45, -0.20, 2.10)),
-        energy=980.0,
-        color_hex="#C8D6E6",
-        spot_size=math.radians(46.0),
-        spot_blend=0.55,
-        shadow_soft_size=0.28,
+        target=cap_info["root"].location + Vector((0.45, -0.20, 2.35)),
+        energy=720.0,
+        color_hex="#BDD0E4",
+        spot_size=math.radians(48.0),
+        spot_blend=0.58,
+        shadow_soft_size=0.30,
     )
     _set_light_exclude(cap_comp_key, face_exclude)
 
-    # Tight dual Goya chiaroscuro spotlights across Impaled Child, 54cm exiting Spearhead & Wet Blood!
+    # Lower earth & coal kicker illuminating his mud-caked coat skirt, thigh coal ballast & muddy boots!
+    cap_dirt_key = add_light(
+        "Light_CapitalistLowerDirtRim",
+        "SPOT",
+        loc=cap_info["root"].location + Vector((-2.2, -5.2, 1.6)),
+        target=cap_info["root"].location + Vector((0.25, -0.10, 0.95)),
+        energy=820.0,
+        color_hex="#D1A67E",
+        spot_size=math.radians(52.0),
+        spot_blend=0.60,
+        shadow_soft_size=0.32,
+    )
+    _set_light_exclude(cap_dirt_key, face_exclude)
+
+    # Tight dual Goya chiaroscuro spotlights across Impaled Child, 42cm exiting Spearhead & Wet Blood!
     add_light(
         "Light_ForegroundSpikeRim",
         "SPOT",
         loc=(-1.95, -6.9, 3.15),
         target=FG_SPIKE_TIP + Vector((-0.24, -0.10, -0.30)),
-        energy=720.0,
+        energy=780.0,
         color_hex="#8FBCE6",
         spot_size=math.radians(26.0),
         spot_blend=0.45,
@@ -471,22 +485,34 @@ def build_world_and_lights(col_lights, mats, cap_info):
         "SPOT",
         loc=(1.65, -9.20, 3.45),
         target=FG_SPIKE_TIP + Vector((-0.22, -0.10, -0.32)),
-        energy=620.0,
+        energy=760.0,
         color_hex="#FFA870",
         spot_size=math.radians(24.0),
         spot_blend=0.50,
         shadow_soft_size=0.12,
     )
+    # Warm smoky ember backlight + muted ash top fill on 16-body corpse heap (NO harsh baby-blue wash!)
     add_light(
         "Light_AbyssBodyHeapRim",
         "AREA",
-        loc=(1.65, 1.40, 3.20),
-        target=(1.65, 5.10, 0.75),
-        energy=1650.0,
-        color_hex="#6E8FB3",
+        loc=(2.60, 7.60, 2.90),
+        target=(1.65, 5.10, 1.05),
+        energy=680.0,
+        color_hex="#D4682E",
         shape="RECTANGLE",
-        size=4.8,
+        size=4.5,
         size_y=2.2,
+    )
+    add_light(
+        "Light_AbyssBodyHeapAshFill",
+        "AREA",
+        loc=(1.20, 1.80, 3.10),
+        target=(1.65, 5.10, 0.90),
+        energy=290.0,
+        color_hex="#687380",
+        shape="RECTANGLE",
+        size=4.6,
+        size_y=2.0,
     )
     add_light(
         "Light_CliffColdEdge",

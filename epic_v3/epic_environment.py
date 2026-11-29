@@ -293,30 +293,30 @@ def build_foreground_impaling_spike(col_abyss, mats):
     vec = FG_SPIKE_TIP - FG_SPIKE_BASE
     total_len = vec.length
     segs = 28
-    # Sharp flanged steel spear cross-section (wider industrial I-beam shard)
+    # Sleek 9cm industrial rebar/H-pike shaft tapering to a sharp sheared spear point (never obscures chest!)
     base_profile = [
-        (-0.13, -0.10), (0.13, -0.10), (0.13, -0.06),
-        (0.036, -0.06), (0.036, 0.06),
-        (0.13, 0.06), (0.13, 0.10), (-0.13, 0.10),
-        (-0.13, 0.06), (-0.036, 0.06),
-        (-0.036, -0.06), (-0.13, -0.06),
+        (-0.048, -0.038), (0.048, -0.038), (0.048, -0.020),
+        (0.015, -0.020), (0.015, 0.020),
+        (0.048, 0.020), (0.048, 0.038), (-0.048, 0.038),
+        (-0.048, 0.020), (-0.015, 0.020),
+        (-0.015, -0.020), (-0.048, -0.020),
     ]
     rng = random.Random(777)
     rings = []
     for s in range(segs + 1):
         t = s / segs
         z = t * total_len
-        # Keep thick jagged I-beam steel blade all the way through the torso (t~0.72) and only shear to a blade tip at t>0.82!
-        taper = 1.0 - 0.14 * t
-        if t > 0.80:
-            u = (t - 0.80) / 0.20
-            taper *= max(0.18, (1.0 - u * 0.82))
-        twist = math.radians(24.0) * (t ** 1.4)
-        bend_x = 0.05 * math.sin(t * math.pi * 0.9)
+        # Sleek uniform steel shaft through chest (t~0.74), then razor-tapered lance tip!
+        taper = 1.0 - 0.10 * t
+        if t > 0.72:
+            u = (t - 0.72) / 0.28
+            taper *= max(0.10, (1.0 - u * 0.90))
+        twist = math.radians(18.0) * (t ** 1.3)
+        bend_x = 0.03 * math.sin(t * math.pi * 0.9)
         ct, st = math.cos(twist), math.sin(twist)
         ring = []
         for px, py in base_profile:
-            jag = 1.0 + (rng.uniform(-0.14, 0.18) if t > 0.65 else rng.uniform(-0.03, 0.03))
+            jag = 1.0 + (rng.uniform(-0.10, 0.14) if t > 0.70 else rng.uniform(-0.02, 0.02))
             x = (px * ct - py * st) * taper * jag + bend_x
             y = (px * st + py * ct) * taper * jag
             ring.append(bm.verts.new((x, y, z)))
@@ -328,7 +328,7 @@ def build_foreground_impaling_spike(col_abyss, mats):
         for k in range(n):
             k2 = (k + 1) % n
             bm.faces.new((r0[k], r0[k2], r1[k2], r1[k]))
-    tip_v = bm.verts.new((0.01, -0.01, total_len + 0.18))
+    tip_v = bm.verts.new((0.004, -0.004, total_len + 0.08))
     for k in range(n):
         k2 = (k + 1) % n
         bm.faces.new((rings[-1][k], rings[-1][k2], tip_v))
@@ -536,10 +536,10 @@ def build_abyss_and_ruins(col_abyss, mats):
         ("polyhaven/concrete_road_barrier/concrete_road_barrier_4k.gltf", (3.8, 0.8, -1.55), (1.55, 1.55, 1.55), (14, 32, -55)),
         ("polyhaven/concrete_road_barrier_02/concrete_road_barrier_02_4k.gltf", (0.2, 2.6, -1.70), (1.40, 1.40, 1.40), (-26, -15, 72)),
         ("polyhaven/concrete_road_barrier/concrete_road_barrier_4k.gltf", (-3.1, 1.8, -1.55), (1.50, 1.50, 1.50), (30, 18, 160)),
-        # Grounded ruin slabs supporting visible fallen children in the lower chasm (v=0.17..0.21)
-        ("polyhaven/concrete_road_barrier/concrete_road_barrier_4k.gltf", (0.85, 4.20, -0.82), (1.65, 1.65, 1.45), (8, -12, 24)),
-        ("polyhaven/concrete_road_barrier_02/concrete_road_barrier_02_4k.gltf", (2.65, 5.10, -0.65), (1.60, 1.60, 1.45), (-10, 14, -42)),
-        ("polyhaven/concrete_road_barrier/concrete_road_barrier_4k.gltf", (-1.15, 4.80, -0.75), (1.60, 1.60, 1.45), (12, 10, 108)),
+        # Grounded ruin slabs tucked deeper so no bright vertical planks distract on lower right
+        ("polyhaven/concrete_road_barrier/concrete_road_barrier_4k.gltf", (0.85, 4.20, -1.22), (1.45, 1.45, 1.25), (18, -22, 34)),
+        ("polyhaven/concrete_road_barrier_02/concrete_road_barrier_02_4k.gltf", (2.65, 5.10, -1.15), (1.40, 1.40, 1.25), (-16, 24, -48)),
+        ("polyhaven/concrete_road_barrier/concrete_road_barrier_4k.gltf", (-1.15, 4.80, -1.10), (1.45, 1.45, 1.25), (14, 18, 108)),
     ]
     b_meshes = []
     for i, (rel, loc, sc, rot) in enumerate(barrier_spots):

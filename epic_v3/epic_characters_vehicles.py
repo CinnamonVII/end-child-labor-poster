@@ -411,16 +411,16 @@ def _build_capitalist_composite_layers(root, mats, col, rings_spec, hat_root, lo
     # --- 2. JAGGED GLOSSY ANTHRACITE COAL CHUNKS ---
     bm_c = bmesh.new()
     coal_clusters = [
-        # Hunched upper back / spine coal mountain breaking silhouette!
-        ((-0.38, 0.02), (0.16, 0.56), (2.70, 3.85), 22, (0.20, 0.34)),
-        # Top of left shoulder & neck collar coal pile
-        ((0.20, 0.72), (0.12, 0.54), (3.45, 4.02), 14, (0.16, 0.28)),
+        # Hunched upper back / spine & silhouette shoulder coal ridge
+        ((-0.42, 0.12), (-0.18, 0.46), (2.70, 3.92), 24, (0.20, 0.36)),
+        # Lit front/left shoulder & collar burning coal pile
+        ((0.18, 0.84), (-0.64, 0.12), (3.35, 3.96), 16, (0.14, 0.25)),
         # Open furnace chest seams (glowing ember cracks!)
-        ((0.72, 0.98), (-0.68, -0.48), (2.75, 3.45), 12, (0.10, 0.18)),
-        # Coat hip/coattail trailing coal ballast
-        ((-0.95, 0.25), (0.10, 0.65), (0.75, 2.15), 22, (0.18, 0.32)),
-        # Coal heaped around top-hat brim/crown shoulder
-        ((0.46, 0.94), (-0.42, 0.10), (4.55, 4.92), 12, (0.10, 0.18)),
+        ((0.68, 0.94), (-0.72, -0.48), (2.65, 3.45), 14, (0.11, 0.19)),
+        # Camera-facing hip, thigh & coattail coal boulders
+        ((-0.65, 0.55), (-0.68, 0.35), (0.85, 2.35), 24, (0.16, 0.30)),
+        # Coal heaped around top-hat brim/crown edge
+        ((0.46, 0.92), (-0.42, 0.08), (4.55, 4.90), 12, (0.10, 0.18)),
     ]
     for (xr, yr, zr, count, sr) in coal_clusters:
         for _ in range(count):
@@ -477,12 +477,12 @@ def _build_capitalist_composite_layers(root, mats, col, rings_spec, hat_root, lo
                 for lp, uvc in zip(f.loops, (u00, u10, u11, u01)):
                     lp[uv_m].uv = uvc
 
-    # Burst of dollar bills stuffed into open chest / waistcoat & belt!
-    for bi in range(12):
-        bx = 0.72 + rng.uniform(-0.14, 0.24)
-        by = -0.68 + rng.uniform(-0.14, 0.14)
-        bz = 2.75 + rng.uniform(-0.15, 0.85)
-        _add_bill((bx, by, bz), (rng.uniform(1.1, 1.8), rng.uniform(-0.4, 0.5), rng.uniform(-0.8, 0.4)), bw=0.44, bh=0.22)
+    # Burst of dollar bills stuffed into open chest pocket & waist sash (tucked flush, never sticking out stiffly!)
+    for bi in range(11):
+        bx = 0.64 + rng.uniform(-0.10, 0.16)
+        by = -0.68 + rng.uniform(-0.10, 0.08)
+        bz = 2.40 + rng.uniform(-0.20, 0.85)
+        _add_bill((bx, by, bz), (rng.uniform(1.15, 1.75), rng.uniform(-0.35, 0.35), rng.uniform(-0.55, 0.25)), bw=0.38, bh=0.18, curl=0.07)
 
     # Bills stuffed into top-hat band poking boldly out left/right/front!
     for hi in range(9):
@@ -1788,14 +1788,13 @@ def build_all_child_workers(col_children, mats, sky_rider_anchors):
                     p.material_index = bs_i
         c_idx += 1
 
-    # GROUP 5D: FOREGROUND SHOCK BEAT — Lifeless Child Impaled Cleanly Through Chest on FG Steel Spear!
-    # Gravity-correct orientation: chest skewered on spear, 54cm of steel spear punching OUT the back, arms & legs hanging straight DOWN!
+    # GROUP 5D: FOREGROUND SHOCK BEAT — Lifeless Child Impaled Cleanly Through Chest on Sleek Steel Spear!
     imp_rig, imp_mesh = spawn_child(
         "Child_FG_ImpaledSilhouette",
         FG_SPIKE_TIP,
-        rot_deg=(78.0, -22.0, 118.0),
+        rot_deg=(64.0, -34.0, 146.0),
         pose_key="impaled_slump",
-        scale=0.94,
+        scale=0.98,
         age_val=0.15,
         gender_val=0.85,
         has_cap=False,
@@ -1805,7 +1804,7 @@ def build_all_child_workers(col_children, mats, sky_rider_anchors):
     )
     bpy.context.view_layer.update()
     spike_dir = (FG_SPIKE_TIP - FG_SPIKE_BASE).normalized()
-    chest_target = FG_SPIKE_TIP - spike_dir * 0.54  # 54cm of jagged steel blade punches visibly OUT the back!
+    chest_target = FG_SPIKE_TIP - spike_dir * 0.42  # 42cm sleek steel lance blade punches visibly OUT the back!
     if imp_rig.type == "ARMATURE" and "spine02" in imp_rig.pose.bones:
         chest_now = imp_rig.matrix_world @ imp_rig.pose.bones["spine02"].center
         imp_rig.location += (chest_target - chest_now)

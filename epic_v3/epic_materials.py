@@ -718,32 +718,32 @@ def make_capitalist_coal_material():
     vor.location = (-640, 340)
     nt.links.new(tc.outputs["Object"], vor.inputs["Vector"])
 
-    bsdf.inputs["Base Color"].default_value = (0.014, 0.015, 0.018, 1.0)
-    bsdf.inputs["Metallic"].default_value = 0.08
-    _set_bsdf_input(bsdf, "Specular IOR Level", 0.72)
+    bsdf.inputs["Base Color"].default_value = (0.018, 0.020, 0.024, 1.0)
+    bsdf.inputs["Metallic"].default_value = 0.14
+    _set_bsdf_input(bsdf, "Specular IOR Level", 0.85)
 
     mr = nt.nodes.new("ShaderNodeMapRange")
-    mr.inputs["To Min"].default_value = 0.16
-    mr.inputs["To Max"].default_value = 0.44
+    mr.inputs["To Min"].default_value = 0.10
+    mr.inputs["To Max"].default_value = 0.30
     mr.location = (-120, 60)
     nt.links.new(r_rgh.outputs["Color"], mr.inputs["Value"])
     nt.links.new(mr.outputs["Result"], bsdf.inputs["Roughness"])
 
-    # Faint glowing furnace ember inside tightest coal fracture cracks
+    # Glowing furnace ember fissures inside tight anthracite fractures
     ember_ramp = nt.nodes.new("ShaderNodeValToRGB")
     ember_ramp.location = (-260, 340)
     ember_ramp.color_ramp.elements[0].position = 0.0
     ember_ramp.color_ramp.elements[0].color = (*hex_to_linear("#FF3A06"), 1.0)
-    ember_ramp.color_ramp.elements[1].position = 0.045
+    ember_ramp.color_ramp.elements[1].position = 0.078
     ember_ramp.color_ramp.elements[1].color = (0.0, 0.0, 0.0, 1.0)
     nt.links.new(vor.outputs["Distance"], ember_ramp.inputs["Fac"])
-    _set_bsdf_input(bsdf, "Emission Color", (1.0, 0.12, 0.01, 1.0))
+    _set_bsdf_input(bsdf, "Emission Color", (1.0, 0.14, 0.012, 1.0))
     em_str = _get_bsdf_input(bsdf, "Emission Strength")
     if em_str is not None:
         # Multiply by ember_ramp luminance via Color->Float implicit link or ValToRGB alpha/color
         mul_em = nt.nodes.new("ShaderNodeMath")
         mul_em.operation = "MULTIPLY"
-        mul_em.inputs[1].default_value = 2.6
+        mul_em.inputs[1].default_value = 5.4
         mul_em.location = (120, 340)
         em_bw = nt.nodes.new("ShaderNodeRGBToBW")
         em_bw.location = (-40, 340)
@@ -776,11 +776,11 @@ def _build_1912_banknote_image():
     u = xx / float(w - 1)
     v = yy / float(h - 1)
 
-    # Cream/mint banknote paper base (#C9D2B2)
+    # Classic US Greenback mint-olive banknote paper base (stays unmistakably green under AgX!)
     img = np.zeros((h, w, 4), dtype=np.float32)
-    img[..., 0] = 0.72
-    img[..., 1] = 0.78
-    img[..., 2] = 0.62
+    img[..., 0] = 0.38
+    img[..., 1] = 0.54
+    img[..., 2] = 0.34
     img[..., 3] = 1.0
 
     # Deep greenback currency ink (#133B1E)
@@ -910,7 +910,7 @@ def make_capitalist_dirt_material():
 
     tint = _mix_rgba(nt, "MULTIPLY", 0.92, (-180, 260))
     nt.links.new(g_col.outputs["Color"], tint.inputs[6])
-    tint.inputs[7].default_value = (*hex_to_linear("#6E5035"), 1.0)
+    tint.inputs[7].default_value = (*hex_to_linear("#8E6440"), 1.0)
     nt.links.new(tint.outputs[2], bsdf.inputs["Base Color"])
 
     bsdf.inputs["Metallic"].default_value = 0.0
