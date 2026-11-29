@@ -4,6 +4,7 @@ Non-Color data maps, Cycles Displacement & Bump, AgX-calibrated crimson eyes,
 1909 McGuffey SSS parchment, OpenVDB volumetric shaders, gilded-iron 3D title).
 """
 import math
+import sys
 import bpy
 import numpy as np
 from epic_config import asset_path, hex_to_linear
@@ -40,6 +41,14 @@ def load_img(rel_path: str, colorspace: str = "sRGB"):
                     break
                 except Exception:
                     pass
+    # Preview renders on small GPU runtimes get OOM-killed by the full 8K texture set.
+    # 2K is indistinguishable at 600x900 and cuts image RAM ~16x. Final renders keep 8K.
+    if "--preview" in sys.argv or "--clay" in sys.argv:
+        try:
+            if max(img.size) > 2048:
+                img.scale(2048, 2048)
+        except Exception as exc:
+            print(f"WARN preview texture downscale failed for {rel_path}: {exc}")
     _IMAGE_CACHE[key] = img
     return img
 
