@@ -1782,61 +1782,44 @@ def build_all_child_workers(col_children, mats, sky_rider_anchors):
         spawn_child(nm, loc, rot, "tumble_fall", sc, age, gen, has_cap=cap, coat_whip=1.0, idx=c_idx, finger_mode="splay")
         c_idx += 1
 
-    # GROUP 5C: MASSIVE FOREGROUND MOUNTAIN OF DEAD CHILDREN (34 tangled richly dressed/bloodied bodies in foreground pit!)
+    # GROUP 5C: MASSIVE FOREGROUND MOUNTAIN OF DEAD CHILDREN.
+    # One tangled mass, NOT a row of readable figures: bodies are packed into
+    # overlapping nests, stacked in depth, and every one uses the same slack,
+    # natural supine rest pose so the eye reads a single gruesome heap.
     rng_pit = random.Random(191255)
     def _heap_surface_z(hx, hy):
         hu = (hx - 1.45) / 2.35
         hw = (hy + 1.10) / 2.05
         return -0.35 + math.exp(-(hu * hu * 1.05 + hw * hw * 1.15)) * 2.50 + 0.12 * math.sin(hx * 3.1 + hy * 2.7)
 
-    # Generate 34 bodies draped in overlapping contour rings down the foreground heap,
-    # each one lying along the slope (heads/feet follow the surface) instead of floating in a random jumble.
     heap_cx, heap_cy = 1.45, -1.10
     pit_corpse_specs = []
-    ring_specs = [
-        (0.46, 6, 0.98, 1.06),
-        (0.80, 10, 1.00, 1.08),
-        (1.14, 13, 1.02, 1.10),
-        (1.48, 14, 1.00, 1.12),
-        (1.82, 12, 0.98, 1.10),
+    # (offset x, offset y, bodies) — eight heavily interlocking nests across the mound.
+    nests = [
+        (0.00, 0.00, 9), (0.42, 0.28, 8), (-0.38, -0.24, 8), (0.20, -0.52, 8),
+        (-0.30, 0.46, 7), (0.62, -0.10, 7), (-0.55, 0.05, 6), (0.10, 0.62, 6),
     ]
-    for ri, (rad, count, smin, smax) in enumerate(ring_specs):
+    for ni, (ox, oy, count) in enumerate(nests):
         for k in range(count):
-            theta = (k + 0.5 * (ri % 2)) * (2.0 * math.pi / count) + rng_pit.uniform(-0.12, 0.12)
-            r = rad + rng_pit.uniform(-0.12, 0.12)
-            cx = heap_cx + math.cos(theta) * r
-            cy = heap_cy + math.sin(theta) * r
-            # Lie along the contour, alternating head direction, with a little organic skew.
-            tangent = theta + (math.pi if (k + ri) % 2 else 0.0) + rng_pit.uniform(-0.30, 0.30)
-            hx, hy = -math.sin(tangent), math.cos(tangent)
-            sc = rng_pit.uniform(smin, smax)
+            cx = heap_cx + ox + rng_pit.uniform(-0.34, 0.34)
+            cy = heap_cy + oy + rng_pit.uniform(-0.34, 0.34)
+            yaw = rng_pit.uniform(0.0, 2.0 * math.pi)
+            hx, hy = -math.sin(yaw), math.cos(yaw)
+            sc = rng_pit.uniform(0.94, 1.12)
             half_len = 0.64 * sc
             fx, fy = cx - hx * half_len, cy - hy * half_len
             z_feet = _heap_surface_z(fx, fy)
             z_head = _heap_surface_z(fx + hx * 2.0 * half_len, fy + hy * 2.0 * half_len)
             slope = math.degrees(math.atan2(z_head - z_feet, 2.0 * half_len))
-            loc = (fx, fy, z_feet + 0.12 + rng_pit.uniform(-0.02, 0.04))
+            # Each later body in a nest lies on top of the previous ones.
+            stack = (k / max(1, count - 1)) * 0.52 + rng_pit.uniform(-0.04, 0.12)
+            loc = (fx, fy, z_feet + 0.10 + stack)
             rot = (
-                -90.0 + slope + rng_pit.uniform(-7.0, 7.0),
-                rng_pit.uniform(-12.0, 12.0),
-                math.degrees(tangent),
+                -90.0 + slope + rng_pit.uniform(-9.0, 9.0),
+                rng_pit.uniform(-14.0, 14.0),
+                math.degrees(yaw),
             )
-            pose = "heap_rest" if (k + ri) % 3 else "fallen_abyss"
-            pit_corpse_specs.append((loc, rot, sc, pose))
-    # Four bodies slumped over the summit, breaking the ring pattern.
-    for k in range(4):
-        ang = rng_pit.uniform(0.0, 2.0 * math.pi)
-        r = rng_pit.uniform(0.10, 0.28)
-        cx = heap_cx + math.cos(ang) * r
-        cy = heap_cy + math.sin(ang) * r
-        sc = rng_pit.uniform(1.00, 1.08)
-        loc = (cx, cy, _heap_surface_z(cx, cy) + 0.12)
-        rot = (
-            -90.0 + rng_pit.uniform(-14.0, 14.0),
-            rng_pit.uniform(-18.0, 18.0),
-            rng_pit.uniform(-180.0, 180.0),
-        )
-        pit_corpse_specs.append((loc, rot, sc, "fallen_abyss"))
+            pit_corpse_specs.append((loc, rot, sc, "heap_rest"))
 
     for ci, (loc, rot, sc, p_key) in enumerate(pit_corpse_specs):
         c_rig, c_mesh = spawn_child(
@@ -1853,6 +1836,14 @@ def build_all_child_workers(col_children, mats, sky_rider_anchors):
             finger_mode="limp",
             use_subsurf=False,
         )
+        # Compacted mud/ash on every body — the heap must read as one mass,
+        # not as a neat row of individually clean figures.
+        if c_mesh and c_mesh.data.polygons:
+            di = len(c_mesh.data.materials)
+            c_mesh.data.materials.append(mats["capitalist_dirt"])
+            for p in c_mesh.data.polygons:
+                if rng_pit.random() < 0.38:
+                    p.material_index = di
         # Stain torso/limbs on several corpses with dried blood for stark realism
         if ci % 2 == 0 and c_mesh and c_mesh.data.polygons:
             bs_i = len(c_mesh.data.materials)

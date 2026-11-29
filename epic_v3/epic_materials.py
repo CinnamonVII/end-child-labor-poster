@@ -598,7 +598,8 @@ def make_capitalist_overcoat_material():
     sep.location = (-1440, 820)
     nt.links.new(tc.outputs["Generated"], sep.inputs["Vector"])
 
-    # 0 at the hem -> 1 at the shoulders/back; bills prefer the upper coat.
+    # Height only *biases* each material; it never owns a whole zone.
+    # Every surface gets steel + coal + banknote + dirt mixed together.
     z_up = nt.nodes.new("ShaderNodeMapRange")
     z_up.inputs["From Min"].default_value = 0.12
     z_up.inputs["From Max"].default_value = 0.62
@@ -606,6 +607,18 @@ def make_capitalist_overcoat_material():
     z_up.inputs["To Max"].default_value = 1.0
     z_up.location = (-1200, 820)
     nt.links.new(sep.outputs["Z"], z_up.inputs["Value"])
+
+    z_bill_bias = nt.nodes.new("ShaderNodeMapRange")
+    z_bill_bias.inputs["To Min"].default_value = 0.55
+    z_bill_bias.inputs["To Max"].default_value = 1.0
+    z_bill_bias.location = (-960, 820)
+    nt.links.new(z_up.outputs["Result"], z_bill_bias.inputs["Value"])
+
+    z_dirt_bias = nt.nodes.new("ShaderNodeMapRange")
+    z_dirt_bias.inputs["To Min"].default_value = 0.25
+    z_dirt_bias.inputs["To Max"].default_value = 0.75
+    z_dirt_bias.location = (-1200, 700)
+    nt.links.new(sep.outputs["Z"], z_dirt_bias.inputs["Value"])
 
     # Broad noise cells -> irregular plastered bill islands (~35-40% of the upper coat).
     patch_noise = nt.nodes.new("ShaderNodeTexNoise")
@@ -652,7 +665,7 @@ def make_capitalist_overcoat_material():
     money_mask_a.operation = "MULTIPLY"
     money_mask_a.location = (-740, 1040)
     nt.links.new(patch_ramp.outputs["Color"], money_mask_a.inputs[0])
-    nt.links.new(z_up.outputs["Result"], money_mask_a.inputs[1])
+    nt.links.new(z_bill_bias.outputs["Result"], money_mask_a.inputs[1])
 
     money_mask = money_mask_a
 
@@ -665,14 +678,14 @@ def make_capitalist_overcoat_material():
 
     dirt_add = nt.nodes.new("ShaderNodeMath")
     dirt_add.operation = "MULTIPLY_ADD"
-    dirt_add.inputs[1].default_value = 0.28
+    dirt_add.inputs[1].default_value = 0.75
     dirt_add.location = (-980, 620)
     nt.links.new(dirt_noise.outputs["Fac"], dirt_add.inputs[0])
-    nt.links.new(sep.outputs["Z"], dirt_add.inputs[2])
+    nt.links.new(z_dirt_bias.outputs["Result"], dirt_add.inputs[2])
 
     dirt_mask = nt.nodes.new("ShaderNodeMapRange")
-    dirt_mask.inputs["From Min"].default_value = 0.28
-    dirt_mask.inputs["From Max"].default_value = 0.60
+    dirt_mask.inputs["From Min"].default_value = 0.45
+    dirt_mask.inputs["From Max"].default_value = 0.95
     dirt_mask.inputs["To Min"].default_value = 1.0
     dirt_mask.inputs["To Max"].default_value = 0.0
     dirt_mask.location = (-740, 620)
@@ -697,7 +710,7 @@ def make_capitalist_overcoat_material():
     back_fac = nt.nodes.new("ShaderNodeMapRange")
     back_fac.inputs["From Min"].default_value = -0.15
     back_fac.inputs["From Max"].default_value = 0.55
-    back_fac.inputs["To Min"].default_value = 0.58
+    back_fac.inputs["To Min"].default_value = 0.78
     back_fac.inputs["To Max"].default_value = 1.0
     back_fac.location = (-1200, 200)
     nt.links.new(sep.outputs["Y"], back_fac.inputs["Value"])
