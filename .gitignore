@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+epic_v3/out/
+*.png
+*.jpg
+*.exr
+*.vdb
+*.blend1
+poster_assets_2/*
+!poster_assets_2/polyhaven/
+poster_assets_2/polyhaven/*
+!poster_assets_2/polyhaven/top_hat/
+poster_assets_2/polyhaven/top_hat/*
+!poster_assets_2/polyhaven/top_hat/top_hat.glb
